@@ -25,6 +25,77 @@
 
 import std/[os, tables, strutils, math, random]
 
+# ---- optional SDL3 binding (compiled only with `-d:sdl`) --------------------
+# Built with `nim c -d:sdl src/pangea.nim`, SDL3 is linked and a set of
+# graphics/input "words" becomes available so `.words` programs can open a
+# window and draw (see games/*.words, ported from arkenidar/nim_sdl). Without
+# `-d:sdl` this whole block vanishes and the build stays stdlib-only.
+when defined(sdl):
+  const
+    SDL_INIT_VIDEO              = 0x00000020'u32
+    SDL_EVENT_QUIT              = 0x00000100'u32
+    SDL_EVENT_WINDOW_CLOSE_REQUESTED = 0x00000210'u32
+    SDL_EVENT_KEY_DOWN          = 0x00000300'u32
+
+    SDLK_ESCAPE                 = 0x0000001b'u32
+    SDLK_RETURN                 = 0x0000000d'u32
+    SDLK_SPACE                  = 0x00000020'u32
+    SDLK_R                      = 0x00000072'u32
+    SDLK_X                      = 0x00000078'u32
+    SDLK_Z                      = 0x0000007a'u32
+    SDLK_LEFT                   = 0x40000050'u32
+    SDLK_RIGHT                  = 0x4000004f'u32
+    SDLK_DOWN                   = 0x40000051'u32
+    SDLK_UP                     = 0x40000052'u32
+
+  type
+    SDL_Window   = object
+    SDL_Renderer = object
+
+    SDL_FRect {.bycopy.} = object
+      x, y, w, h: cfloat
+
+    SDL_KeyboardEvent {.bycopy.} = object
+      typeVal:   uint32
+      reserved:  uint32
+      timestamp: uint64
+      windowID:  uint32
+      which:     uint32
+      scancode:  int32
+      key:       uint32   # SDL_Keycode
+      modVal:    uint16   # SDL_Keymod
+      raw:       uint16
+      down:      bool
+      repeat:    bool
+
+    # SDL_Event is a C union: first member is the type, padded to 128 bytes.
+    SDL_Event {.union, bycopy.} = object
+      typeVal: uint32
+      key:     SDL_KeyboardEvent
+      padding: array[128, uint8]
+
+  proc SDL_Init(flags: uint32): bool {.importc, cdecl.}
+  proc SDL_CreateWindow(title: cstring, w, h: cint, flags: uint64): ptr SDL_Window {.importc, cdecl.}
+  proc SDL_CreateRenderer(window: ptr SDL_Window, name: cstring): ptr SDL_Renderer {.importc, cdecl.}
+  proc SDL_SetRenderDrawColor(renderer: ptr SDL_Renderer, r, g, b, a: uint8): bool {.importc, cdecl.}
+  proc SDL_RenderClear(renderer: ptr SDL_Renderer): bool {.importc, cdecl.}
+  proc SDL_RenderFillRect(renderer: ptr SDL_Renderer, rect: ptr SDL_FRect): bool {.importc, cdecl.}
+  proc SDL_RenderPresent(renderer: ptr SDL_Renderer): bool {.importc, cdecl.}
+  proc SDL_PollEvent(event: ptr SDL_Event): bool {.importc, cdecl.}
+  proc SDL_SetWindowTitle(window: ptr SDL_Window, title: cstring): bool {.importc, cdecl.}
+  proc SDL_GetTicks(): uint64 {.importc, cdecl.}
+  proc SDL_DestroyRenderer(renderer: ptr SDL_Renderer) {.importc, cdecl.}
+  proc SDL_DestroyWindow(window: ptr SDL_Window) {.importc, cdecl.}
+  proc SDL_Quit() {.importc, cdecl.}
+  proc SDL_GetError(): cstring {.importc, cdecl.}
+
+  when defined(windows):
+    {.passL: "-Wl,-Bstatic -lSDL3 -Wl,-Bdynamic -lkernel32 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lversion -luuid -ladvapi32 -lsetupapi -lshell32 -ldinput8".}
+  elif defined(linux):
+    {.passL: "-L/usr/local/lib -Wl,-Bstatic -lSDL3 -Wl,-Bdynamic -pthread -lm".}
+  else:
+    {.passL: "-L/usr/local/lib -Wl,-rpath,/usr/local/lib -lSDL3".}
+
 const pangVersion = "028"
 
 type
@@ -860,6 +931,152 @@ proc commandPromptFunction(args: seq[int]): Value =
   readExecuteLoop()
   return nilV()
 
+when defined(sdl):
+  var
+    sdlWindows = initTable[int, ptr SDL_Window]()
+    sdlRenderers = initTable[int, ptr SDL_Renderer]()
+    sdlNextHandle = 0
+    sdlLastEvent: SDL_Event
+    sdlLastEventValid = false
+
+  proc newWindowHandle(w: ptr SDL_Window): int =
+    result = sdlNextHandle
+    inc sdlNextHandle
+    sdlWindows[result] = w
+
+  proc newRendererHandle(r: ptr SDL_Renderer): int =
+    result = sdlNextHandle
+    inc sdlNextHandle
+    sdlRenderers[result] = r
+
+  proc getWindow(h: int): ptr SDL_Window =
+    if not sdlWindows.hasKey(h):
+      raise newException(PangError, "sdl: unknown window handle " & $h)
+    result = sdlWindows[h]
+
+  proc getRenderer(h: int): ptr SDL_Renderer =
+    if not sdlRenderers.hasKey(h):
+      raise newException(PangError, "sdl: unknown renderer handle " & $h)
+    result = sdlRenderers[h]
+
+  # Constant words (event types / keycodes) share one closure factory.
+  proc constWord(n: float): Word =
+    Word(arity: 0, fn: proc(args: seq[int]): Value = numV(n))
+
+  proc sdlInitFunction(args: seq[int]): Value =
+    boolV(SDL_Init(SDL_INIT_VIDEO))
+
+  proc sdlCreateWindowFunction(args: seq[int]): Value =
+    let title = evaluateWord(args[0]).s
+    let win = SDL_CreateWindow(title.cstring, cint(numAt(args[1], "sdl_create_window")),
+                               cint(numAt(args[2], "sdl_create_window")), 0'u64)
+    if win.isNil:
+      raise newException(PangError, "SDL_CreateWindow failed: " & $SDL_GetError())
+    numV(float(newWindowHandle(win)))
+
+  proc sdlCreateRendererFunction(args: seq[int]): Value =
+    let ren = SDL_CreateRenderer(getWindow(numAt(args[0], "sdl_create_renderer").int), nil)
+    if ren.isNil:
+      raise newException(PangError, "SDL_CreateRenderer failed: " & $SDL_GetError())
+    numV(float(newRendererHandle(ren)))
+
+  proc sdlSetDrawColorFunction(args: seq[int]): Value =
+    let ren = getRenderer(numAt(args[0], "sdl_set_draw_color").int)
+    discard SDL_SetRenderDrawColor(ren, uint8(numAt(args[1], "sdl_set_draw_color")),
+      uint8(numAt(args[2], "sdl_set_draw_color")), uint8(numAt(args[3], "sdl_set_draw_color")),
+      uint8(numAt(args[4], "sdl_set_draw_color")))
+    nilV()
+
+  proc sdlRenderClearFunction(args: seq[int]): Value =
+    discard SDL_RenderClear(getRenderer(numAt(args[0], "sdl_render_clear").int))
+    nilV()
+
+  proc sdlFillRectFunction(args: seq[int]): Value =
+    let ren = getRenderer(numAt(args[0], "sdl_fill_rect").int)
+    var rect = SDL_FRect(x: cfloat(numAt(args[1], "sdl_fill_rect")),
+                         y: cfloat(numAt(args[2], "sdl_fill_rect")),
+                         w: cfloat(numAt(args[3], "sdl_fill_rect")),
+                         h: cfloat(numAt(args[4], "sdl_fill_rect")))
+    discard SDL_RenderFillRect(ren, addr rect)
+    nilV()
+
+  proc sdlPresentFunction(args: seq[int]): Value =
+    discard SDL_RenderPresent(getRenderer(numAt(args[0], "sdl_present").int))
+    nilV()
+
+  proc sdlSetWindowTitleFunction(args: seq[int]): Value =
+    let title = evaluateWord(args[1]).s
+    discard SDL_SetWindowTitle(getWindow(numAt(args[0], "sdl_set_window_title").int), title.cstring)
+    nilV()
+
+  proc sdlTicksFunction(args: seq[int]): Value =
+    numV(float(SDL_GetTicks()))
+
+  proc sdlPollEventFunction(args: seq[int]): Value =
+    if SDL_PollEvent(addr sdlLastEvent):
+      sdlLastEventValid = true
+      numV(float(sdlLastEvent.typeVal))
+    else:
+      nilV()
+
+  proc sdlEventKeyFunction(args: seq[int]): Value =
+    if sdlLastEventValid:
+      numV(float(sdlLastEvent.key.key))
+    else:
+      nilV()
+
+  proc sdlDestroyRendererFunction(args: seq[int]): Value =
+    let h = numAt(args[0], "sdl_destroy_renderer").int
+    SDL_DestroyRenderer(getRenderer(h))
+    sdlRenderers.del(h)
+    nilV()
+
+  proc sdlDestroyWindowFunction(args: seq[int]): Value =
+    let h = numAt(args[0], "sdl_destroy_window").int
+    SDL_DestroyWindow(getWindow(h))
+    sdlWindows.del(h)
+    nilV()
+
+  proc sdlQuitFunction(args: seq[int]): Value =
+    SDL_Quit()
+    nilV()
+
+  proc sdlErrorFunction(args: seq[int]): Value =
+    strV($SDL_GetError())
+
+  proc registerSdlBuiltins() =
+    wordDefinitions["sdl_init"] = Word(arity: 0, fn: sdlInitFunction)
+    wordDefinitions["sdl_create_window"] = Word(arity: 3, fn: sdlCreateWindowFunction)
+    wordDefinitions["sdl_create_renderer"] = Word(arity: 1, fn: sdlCreateRendererFunction)
+    wordDefinitions["sdl_set_draw_color"] = Word(arity: 5, fn: sdlSetDrawColorFunction)
+    wordDefinitions["sdl_render_clear"] = Word(arity: 1, fn: sdlRenderClearFunction)
+    wordDefinitions["sdl_fill_rect"] = Word(arity: 5, fn: sdlFillRectFunction)
+    wordDefinitions["sdl_present"] = Word(arity: 1, fn: sdlPresentFunction)
+    wordDefinitions["sdl_set_window_title"] = Word(arity: 2, fn: sdlSetWindowTitleFunction)
+    wordDefinitions["sdl_ticks"] = Word(arity: 0, fn: sdlTicksFunction)
+    wordDefinitions["sdl_poll_event"] = Word(arity: 0, fn: sdlPollEventFunction)
+    wordDefinitions["sdl_event_key"] = Word(arity: 0, fn: sdlEventKeyFunction)
+    wordDefinitions["sdl_destroy_renderer"] = Word(arity: 1, fn: sdlDestroyRendererFunction)
+    wordDefinitions["sdl_destroy_window"] = Word(arity: 1, fn: sdlDestroyWindowFunction)
+    wordDefinitions["sdl_quit"] = Word(arity: 0, fn: sdlQuitFunction)
+    wordDefinitions["sdl_error"] = Word(arity: 0, fn: sdlErrorFunction)
+
+    wordDefinitions["sdl_init_video"] = constWord(float(SDL_INIT_VIDEO))
+    wordDefinitions["sdl_event_quit"] = constWord(float(SDL_EVENT_QUIT))
+    wordDefinitions["sdl_event_window_close"] = constWord(float(SDL_EVENT_WINDOW_CLOSE_REQUESTED))
+    wordDefinitions["sdl_event_key_down"] = constWord(float(SDL_EVENT_KEY_DOWN))
+
+    wordDefinitions["sdl_key_escape"] = constWord(float(SDLK_ESCAPE))
+    wordDefinitions["sdl_key_return"] = constWord(float(SDLK_RETURN))
+    wordDefinitions["sdl_key_space"] = constWord(float(SDLK_SPACE))
+    wordDefinitions["sdl_key_r"] = constWord(float(SDLK_R))
+    wordDefinitions["sdl_key_x"] = constWord(float(SDLK_X))
+    wordDefinitions["sdl_key_z"] = constWord(float(SDLK_Z))
+    wordDefinitions["sdl_key_left"] = constWord(float(SDLK_LEFT))
+    wordDefinitions["sdl_key_right"] = constWord(float(SDLK_RIGHT))
+    wordDefinitions["sdl_key_down"] = constWord(float(SDLK_DOWN))
+    wordDefinitions["sdl_key_up"] = constWord(float(SDLK_UP))
+
 proc registerBuiltins() =
   # Install every built-in word into `wordDefinitions`. Names go through `tr`,
   # so in Italian mode the same words are registered under their Italian
@@ -912,6 +1129,8 @@ proc registerBuiltins() =
   wordDefinitions[tr("set_at")] = Word(arity: 3, fn: setAtFunction)
   wordDefinitions[tr("insert")] = Word(arity: 3, fn: insertFunction)
   wordDefinitions[tr("random")] = Word(arity: 1, fn: randomFunction)
+  when defined(sdl):
+    registerSdlBuiltins()
 
 proc main() =
   # Entry point. Parse the optional leading "italian" argument, install the

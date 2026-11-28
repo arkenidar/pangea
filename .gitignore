@@ -1,2 +1,4 @@
 # Compiled interpreter binary (built via `nimble build`)
 /pangea
+# SDL-enabled interpreter binary (built via `nimble sdl`)
+/pangea_sdl

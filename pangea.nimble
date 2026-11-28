@@ -13,3 +13,9 @@ requires "nim >= 2.0.0"
 # Build the interpreter binary
 
 bin           = @["pangea"]
+
+# Build the interpreter with optional SDL3 support (`nimble sdl`).
+# SDL3 must be installed (static lib + headers, e.g. /usr/local).
+
+task sdl, "Build with SDL3 support (links libSDL3)":
+  exec "nim c -d:sdl -o:pangea_sdl src/pangea.nim"
