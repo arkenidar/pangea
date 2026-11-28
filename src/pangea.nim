@@ -1169,6 +1169,10 @@ proc main() =
   if params.len > 0 and params[0] == "italian":
     language = "italian"
     params.delete(0)
+  # Running a `.parole` file automatically switches to Italian mode, so
+  # `./pangea italian file.parole` and `./pangea file.parole` are equivalent.
+  if params.len > 0 and params[0] != "-" and params[0].endsWith(".parole"):
+    language = "italian"
   randomize()               # seed the RNG used by the `random` word
   registerBuiltins()
   echo tr("pang version: ") & pangVersion
