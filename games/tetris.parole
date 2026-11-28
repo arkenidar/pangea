@@ -1,0 +1,458 @@
+# tetris.parole — il classico Tetris tramite le parole SDL di pangea.
+# Una fedele traduzione di sdl3_tetris.nim (arkenidar/nim_sdl) in parole pangea.
+#
+# Comandi: Sinistra/Destra muovono, Giù scende piano, Su/X ruotano in senso
+#           orario, Z ruota in senso antiorario, Spazio cade subito (o
+#           ricomincia a fine partita), R/Invio ricominciano, Esc esce.
+#
+# Compila:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
+# Esegui:   ./pangea_sdl italian games/tetris.parole
+
+# ---- aiuti puri --------------------------------------------------------------
+
+# punto: [colonna, riga]
+definisci_parola "punto" 2 { inserisci inserisci lista @1 @2 }
+
+# colonna / riga (accessori)
+definisci_parola "colonna" 1 { prendi_indice @1 0 }
+definisci_parola "riga" 1 { prendi_indice @1 1 }
+
+# rgb: [r, g, b]
+definisci_parola "rgb" 3 { inserisci inserisci inserisci lista @1 @2 @3 }
+
+# cella4: [[a,b],[c,d],[e,f],[g,h]]
+definisci_parola "cella4" 8 {
+    inserisci inserisci inserisci inserisci lista punto @1 @2 punto @3 @4 punto @5 @6 punto @7 @8
+}
+
+# celle_pezzo: lista di 4 celle della griglia per un pezzo.
+#   @1=forme @2=dimensioni @3=tipo @4=px @5=py @6=rot
+# (qui la variabile 'px' e 'py' sono la colonna/riga del pezzo)
+definisci_parola "celle_pezzo" 6 {
+    celle= lista
+    dimensione= prendi_indice @2 @3
+    forma= prendi_indice @1 @3
+    i= 0
+    mentre minore $i 4 {
+        cella= prendi_indice $forma $i
+        c= colonna $cella
+        r= riga $cella
+        k= 0
+        mentre minore $k @6 {
+            nc= sottrai sottrai $dimensione 1 $r
+            nr= $c
+            c= $nc
+            r= $nr
+            k= somma $k 1
+        }
+        inserisci $celle punto somma $c @4 somma $r @5
+        i= somma $i 1
+    }
+    $celle
+}
+
+# collide: il pezzo tocca un muro o una cella piena?
+#   @1=griglia @2=forme @3=dimensioni @4=tipo @5=px @6=py @7=rot
+definisci_parola "collide" 7 {
+    colpito= falso
+    celle= celle_pezzo @2 @3 @4 @5 @6 @7
+    i= 0
+    mentre minore $i 4 {
+        cella= prendi_indice $celle $i
+        c= colonna $cella
+        r= riga $cella
+        se minore $c 0 { colpito= vero } passa
+        se maggiore_uguale $c 10 { colpito= vero } passa
+        se maggiore_uguale $r 20 { colpito= vero } passa
+        se non $colpito {
+            se non minore $r 0 {
+                se maggiore prendi_indice prendi_indice @1 $r $c 0 { colpito= vero } passa
+            } passa
+        } passa
+        i= somma $i 1
+    }
+    $colpito
+}
+
+# mescola: mescolamento di Fisher-Yates di una lista di 7 elementi, sul posto.
+definisci_parola "mescola" 1 {
+    i= 0
+    mentre minore $i 7 {
+        j= casuale 7
+        tmp= prendi_indice @1 $i
+        metti_indice @1 $i prendi_indice @1 $j
+        metti_indice @1 $j $tmp
+        i= somma $i 1
+    }
+    @1
+}
+
+# pesca_pezzo: estrae il prossimo tipo da un sacchetto da 7 (riempiendo e
+# mescolando quando è vuoto). @1 = il sacchetto (modificato sul posto).
+definisci_parola "pesca_pezzo" 1 {
+    se uguale lunghezza @1 0 {
+        i= 0
+        mentre minore $i 7 { inserisci @1 $i i= somma $i 1 }
+        mescola @1
+    } passa
+    estrai @1
+}
+
+# disegna_cella: riempie una cella di 30px (colonna,riga) col colore [r,g,b].
+#   @1=ren @2=colonna @3=riga @4=colore
+definisci_parola "disegna_cella" 4 {
+    sdl_imposta_colore @1 prendi_indice @4 0 prendi_indice @4 1 prendi_indice @4 2 255
+    sdl_riempi_rettangolo @1 somma somma 250 moltiplica @2 30 1 somma moltiplica @3 30 1 28 28
+}
+
+# ---- finestra e renderer SDL ------------------------------------------------
+
+sdl_avvia
+finestra= sdl_crea_finestra "Pangea Tetris" 800 600
+ren= sdl_crea_renderer $finestra
+
+# ---- dati dei pezzi (7 tetramini, rotazione 0) -------------------------------
+
+forme= lista
+inserisci $forme cella4 0 1 1 1 2 1 3 1   # I
+inserisci $forme cella4 0 0 1 0 0 1 1 1   # O
+inserisci $forme cella4 1 0 0 1 1 1 2 1   # T
+inserisci $forme cella4 1 0 2 0 0 1 1 1   # S
+inserisci $forme cella4 0 0 1 0 1 1 2 1   # Z
+inserisci $forme cella4 0 0 0 1 1 1 2 1   # J
+inserisci $forme cella4 2 0 0 1 1 1 2 1   # L
+
+# dimensione del riquadro per pezzo (I=4, O=2, resto=3)
+dimensioni= lista
+inserisci $dimensioni 4
+inserisci $dimensioni 2
+inserisci $dimensioni 3
+inserisci $dimensioni 3
+inserisci $dimensioni 3
+inserisci $dimensioni 3
+inserisci $dimensioni 3
+
+# colori: [r,g,b] per pezzo
+colori= lista
+inserisci $colori rgb 0 255 255      # I ciano
+inserisci $colori rgb 255 255 0      # O giallo
+inserisci $colori rgb 160 32 240     # T viola
+inserisci $colori rgb 0 255 0        # S verde
+inserisci $colori rgb 255 0 0        # Z rosso
+inserisci $colori rgb 0 0 255        # J blu
+inserisci $colori rgb 255 165 0      # L arancione
+
+# spostamenti (wall-kick) da provare quando una rotazione collide
+spinte= lista
+inserisci $spinte punto 0 0
+inserisci $spinte punto -1 0
+inserisci $spinte punto 1 0
+inserisci $spinte punto 0 -1
+inserisci $spinte punto -2 0
+inserisci $spinte punto 2 0
+
+# ---- griglia (20 righe x 10 colonne di 0) ------------------------------------
+
+griglia= lista
+r= 0
+mentre minore $r 20 {
+    elenco_riga= lista
+    c= 0
+    mentre minore $c 10 {
+        inserisci $elenco_riga 0
+        c= somma $c 1
+    }
+    inserisci $griglia $elenco_riga
+    r= somma $r 1
+}
+
+# ---- stato del gioco ---------------------------------------------------------
+
+tipo= 0
+px= 3
+py= 0
+rot= 0
+prossimo_tipo= 0
+sacchetto= lista
+punteggio= 0
+righe= 0
+livello= 0
+fine_gioco= falso
+ultimo= sdl_millisecondi
+azzera= falso
+blocca_ora= falso
+
+# genera i primi due pezzi (sacchetto da 7)
+prossimo_tipo= pesca_pezzo $sacchetto
+tipo= $prossimo_tipo
+prossimo_tipo= pesca_pezzo $sacchetto
+px= 3
+py= 0
+rot= 0
+# ---- ciclo principale --------------------------------------------------------
+
+attivo= vero
+mentre $attivo {
+    # svuota gli eventi
+    evento= sdl_prossimo_evento
+    mentre non uguale $evento nullo {
+        se uguale $evento sdl_evento_esci { attivo= falso } passa
+        se uguale $evento sdl_evento_chiusura { attivo= falso } passa
+        se uguale $evento sdl_evento_tasto_premuto {
+            se uguale sdl_tasto_evento sdl_tasto_esc { attivo= falso } passa
+            se uguale sdl_tasto_evento sdl_tasto_sinistra {
+                se non $fine_gioco {
+                    se non collide $griglia $forme $dimensioni $tipo sottrai $px 1 $py $rot { px= sottrai $px 1 } passa
+                } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_destra {
+                se non $fine_gioco {
+                    se non collide $griglia $forme $dimensioni $tipo somma $px 1 $py $rot { px= somma $px 1 } passa
+                } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_giu {
+                se non $fine_gioco {
+                    se non collide $griglia $forme $dimensioni $tipo $px somma $py 1 $rot { py= somma $py 1 } passa
+                } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_su {
+                se non $fine_gioco {
+                    nuova_rot= modulo somma $rot 1 4
+                    k= 0
+                    spostato= falso
+                    mentre minore $k 6 {
+                        offset= prendi_indice $spinte $k
+                        se non $spostato {
+                            se non collide $griglia $forme $dimensioni $tipo somma $px colonna $offset somma $py riga $offset $nuova_rot {
+                                px= somma $px colonna $offset
+                                py= somma $py riga $offset
+                                rot= $nuova_rot
+                                spostato= vero
+                            } passa
+                        } passa
+                        k= somma $k 1
+                    }
+                } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_x {
+                se non $fine_gioco {
+                    nuova_rot= modulo somma $rot 1 4
+                    k= 0
+                    spostato= falso
+                    mentre minore $k 6 {
+                        offset= prendi_indice $spinte $k
+                        se non $spostato {
+                            se non collide $griglia $forme $dimensioni $tipo somma $px colonna $offset somma $py riga $offset $nuova_rot {
+                                px= somma $px colonna $offset
+                                py= somma $py riga $offset
+                                rot= $nuova_rot
+                                spostato= vero
+                            } passa
+                        } passa
+                        k= somma $k 1
+                    }
+                } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_z {
+                se non $fine_gioco {
+                    nuova_rot= modulo somma $rot 3 4
+                    k= 0
+                    spostato= falso
+                    mentre minore $k 6 {
+                        offset= prendi_indice $spinte $k
+                        se non $spostato {
+                            se non collide $griglia $forme $dimensioni $tipo somma $px colonna $offset somma $py riga $offset $nuova_rot {
+                                px= somma $px colonna $offset
+                                py= somma $py riga $offset
+                                rot= $nuova_rot
+                                spostato= vero
+                            } passa
+                        } passa
+                        k= somma $k 1
+                    }
+                } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_spazio {
+                se $fine_gioco { azzera= vero } passa
+                se non $fine_gioco {
+                    mentre non collide $griglia $forme $dimensioni $tipo $px somma $py 1 $rot {
+                        py= somma $py 1
+                    }
+                    blocca_ora= vero
+                } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_r { se $fine_gioco { azzera= vero } passa } passa
+            se uguale sdl_tasto_evento sdl_tasto_invio { se $fine_gioco { azzera= vero } passa } passa
+        } passa
+        evento= sdl_prossimo_evento
+    }
+
+    # ricomincia
+    se $azzera {
+        griglia= lista
+        r= 0
+        mentre minore $r 20 {
+            elenco_riga= lista
+            c= 0
+            mentre minore $c 10 { inserisci $elenco_riga 0 c= somma $c 1 }
+            inserisci $griglia $elenco_riga
+            r= somma $r 1
+        }
+        sacchetto= lista
+        prossimo_tipo= pesca_pezzo $sacchetto
+        tipo= $prossimo_tipo
+        prossimo_tipo= pesca_pezzo $sacchetto
+        px= 3
+        py= 0
+        rot= 0
+        punteggio= 0
+        righe= 0
+        livello= 0
+        fine_gioco= falso
+        azzera= falso
+    } passa
+
+    # gravità (tick fisso; l'intervallo si accorcia col livello, minimo 80ms)
+    intervallo= sottrai 700 moltiplica $livello 60
+    se minore $intervallo 80 { intervallo= 80 } passa
+    adesso= sdl_millisecondi
+    se non $fine_gioco {
+        se maggiore_uguale sottrai $adesso $ultimo $intervallo {
+            ultimo= $adesso
+            se non collide $griglia $forme $dimensioni $tipo $px somma $py 1 $rot {
+                py= somma $py 1
+            } {
+                blocca_ora= vero
+            }
+        } passa
+    } passa
+
+    # blocca il pezzo, elimina le righe, genera il prossimo
+    se $blocca_ora {
+        celle= celle_pezzo $forme $dimensioni $tipo $px $py $rot
+        i= 0
+        mentre minore $i 4 {
+            cella= prendi_indice $celle $i
+            c= colonna $cella
+            r= riga $cella
+            se non minore $r 0 {
+                se minore $r 20 {
+                    metti_indice prendi_indice $griglia $r $c somma $tipo 1
+                } passa
+            } passa
+            i= somma $i 1
+        }
+        # elimina le righe piene dal fondo
+        eliminate= 0
+        rr= 19
+        mentre maggiore_uguale $rr 0 {
+            piena= vero
+            c= 0
+            mentre minore $c 10 {
+                se uguale prendi_indice prendi_indice $griglia $rr $c 0 { piena= falso } passa
+                c= somma $c 1
+            }
+            se $piena {
+                rr2= $rr
+                mentre maggiore $rr2 0 {
+                    dst= prendi_indice $griglia $rr2
+                    src= prendi_indice $griglia sottrai $rr2 1
+                    c= 0
+                    mentre minore $c 10 { metti_indice $dst $c prendi_indice $src $c c= somma $c 1 }
+                    rr2= sottrai $rr2 1
+                }
+                c= 0
+                mentre minore $c 10 { metti_indice prendi_indice $griglia 0 $c 0 c= somma $c 1 }
+                eliminate= somma $eliminate 1
+            } {
+                rr= sottrai $rr 1
+            }
+        }
+        # punteggio
+        righe= somma $righe $eliminate
+        se uguale $eliminate 1 { punteggio= somma $punteggio moltiplica 40 somma $livello 1 } passa
+        se uguale $eliminate 2 { punteggio= somma $punteggio moltiplica 100 somma $livello 1 } passa
+        se uguale $eliminate 3 { punteggio= somma $punteggio moltiplica 300 somma $livello 1 } passa
+        se uguale $eliminate 4 { punteggio= somma $punteggio moltiplica 1200 somma $livello 1 } passa
+        livello= dividi sottrai $righe modulo $righe 10 10
+        # genera il prossimo
+        tipo= $prossimo_tipo
+        prossimo_tipo= pesca_pezzo $sacchetto
+        px= 3
+        py= 0
+        rot= 0
+        se collide $griglia $forme $dimensioni $tipo $px $py $rot { fine_gioco= vero } passa
+        blocca_ora= falso
+    } passa
+    # disegna
+    sdl_imposta_colore $ren 20 20 20 255
+    sdl_pulisci $ren
+
+    # celle della griglia
+    r= 0
+    mentre minore $r 20 {
+        c= 0
+        mentre minore $c 10 {
+            v= prendi_indice prendi_indice $griglia $r $c
+            se maggiore $v 0 { disegna_cella $ren $c $r prendi_indice $colori sottrai $v 1 } passa
+            c= somma $c 1
+        }
+        r= somma $r 1
+    }
+
+    # pezzo fantasma (attenuato alla posizione di caduta)
+    se non $fine_gioco {
+        gy= $py
+        mentre non collide $griglia $forme $dimensioni $tipo $px somma $gy 1 $rot {
+            gy= somma $gy 1
+        }
+        celle= celle_pezzo $forme $dimensioni $tipo $px $gy $rot
+        i= 0
+        mentre minore $i 4 {
+            cella= prendi_indice $celle $i
+            c= colonna $cella
+            r= riga $cella
+            se non minore $r 0 {
+                sdl_imposta_colore $ren 60 60 60 255
+                sdl_riempi_rettangolo $ren somma somma 250 moltiplica $c 30 2 somma moltiplica $r 30 2 26 26
+            } passa
+            i= somma $i 1
+        }
+    } passa
+
+    # pezzo corrente
+    se non $fine_gioco {
+        colore= prendi_indice $colori $tipo
+        celle= celle_pezzo $forme $dimensioni $tipo $px $py $rot
+        i= 0
+        mentre minore $i 4 {
+            cella= prendi_indice $celle $i
+            c= colonna $cella
+            r= riga $cella
+            se non minore $r 0 { disegna_cella $ren $c $r $colore } passa
+            i= somma $i 1
+        }
+    } passa
+
+    # anteprima del prossimo pezzo (pannello destro)
+    colore_prossimo= prendi_indice $colori $prossimo_tipo
+    celle_prossime= celle_pezzo $forme $dimensioni $prossimo_tipo 0 0 0
+    i= 0
+    mentre minore $i 4 {
+        cella= prendi_indice $celle_prossime $i
+        sdl_imposta_colore $ren prendi_indice $colore_prossimo 0 prendi_indice $colore_prossimo 1 prendi_indice $colore_prossimo 2 255
+        sdl_riempi_rettangolo $ren somma 570 moltiplica colonna $cella 30 somma 90 moltiplica riga $cella 30 28 28
+        i= somma $i 1
+    }
+
+    # titolo
+    sdl_imposta_titolo $finestra concatena concatena concatena concatena concatena "Pangea Tetris - Punteggio: " $punteggio " Righe: " $righe " Livello: " $livello
+
+    sdl_presenta $ren
+}
+
+# ---- chiusura ----------------------------------------------------------------
+
+sdl_distruggi_renderer $ren
+sdl_distruggi_finestra $finestra
+sdl_esci

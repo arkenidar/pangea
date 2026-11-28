@@ -1,0 +1,205 @@
+# serpente.parole — il classico Serpente tramite le parole SDL di pangea.
+# Una fedele traduzione di sdl3_snake.nim (arkenidar/nim_sdl) in parole pangea.
+#
+# Comandi: le frecce dirigono. Mangia il cibo rosso per crescere e fare punti.
+#          Fine gioco in caso di auto-collisione; Spazio/Invio/R ricominciano,
+#          Esc esce.
+#
+# Compila:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
+# Esegui:   ./pangea_sdl italian games/serpente.parole
+
+# ---- aiuti puri (geometria con liste) ---------------------------------------
+
+# punto: [colonna, riga]
+definisci_parola "punto" 2 { inserisci inserisci lista @1 @2 }
+
+# colonna / riga (accessori)
+definisci_parola "colonna" 1 { prendi_indice @1 0 }
+definisci_parola "riga" 1 { prendi_indice @1 1 }
+
+# opposto: a + b == [0, 0]
+definisci_parola "opposto" 2 {
+    uguale punto somma colonna @1 colonna @2 somma riga @1 riga @2 punto 0 0
+}
+
+# sul_serpente: vero se pos (@2) è su un qualsiasi segmento di serpente (@1)
+definisci_parola "sul_serpente" 2 {
+    colpito= falso
+    i= 0
+    mentre minore $i lunghezza @1 {
+        se uguale prendi_indice @1 $i @2 { colpito= vero } passa
+        i= somma $i 1
+    }
+    $colpito
+}
+
+# ---- finestra e renderer SDL ------------------------------------------------
+
+sdl_avvia
+finestra= sdl_crea_finestra "Pangea Serpente" 800 600
+ren= sdl_crea_renderer $finestra
+
+# geometria della griglia (800x600, celle da 20px -> 40x30)
+Colonne= 40
+Righe= 30
+Cella= 20
+
+# ---- stato iniziale ----------------------------------------------------------
+
+serpente= lista
+i= 0
+mentre minore $i 3 {
+    inserisci $serpente punto sottrai 20 $i 15
+    i= somma $i 1
+}
+direzione= punto 1 0
+in_attesa= punto 1 0
+cibo= punto 0 0
+punteggio= 0
+fine_gioco= falso
+ultimo= sdl_millisecondi
+azzera= falso
+
+# genera il cibo iniziale su una cella libera
+libero= falso
+mentre non $libero {
+    cibo= punto casuale $Colonne casuale $Righe
+    libero= vero
+    se sul_serpente $serpente $cibo { libero= falso } passa
+}
+# ---- ciclo principale --------------------------------------------------------
+
+attivo= vero
+mentre $attivo {
+    # svuota gli eventi
+    evento= sdl_prossimo_evento
+    mentre non uguale $evento nullo {
+        se uguale $evento sdl_evento_esci { attivo= falso } passa
+        se uguale $evento sdl_evento_chiusura { attivo= falso } passa
+        se uguale $evento sdl_evento_tasto_premuto {
+            se uguale sdl_tasto_evento sdl_tasto_esc { attivo= falso } passa
+            se uguale sdl_tasto_evento sdl_tasto_sinistra {
+                se non opposto punto -1 0 $direzione { in_attesa= punto -1 0 } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_destra {
+                se non opposto punto 1 0 $direzione { in_attesa= punto 1 0 } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_su {
+                se non opposto punto 0 -1 $direzione { in_attesa= punto 0 -1 } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_giu {
+                se non opposto punto 0 1 $direzione { in_attesa= punto 0 1 } passa
+            } passa
+            se uguale sdl_tasto_evento sdl_tasto_spazio { se $fine_gioco { azzera= vero } passa } passa
+            se uguale sdl_tasto_evento sdl_tasto_r { se $fine_gioco { azzera= vero } passa } passa
+            se uguale sdl_tasto_evento sdl_tasto_invio { se $fine_gioco { azzera= vero } passa } passa
+        } passa
+        evento= sdl_prossimo_evento
+    }
+
+    # ricomincia
+    se $azzera {
+        serpente= lista
+        i= 0
+        mentre minore $i 3 {
+            inserisci $serpente punto sottrai 20 $i 15
+            i= somma $i 1
+        }
+        direzione= punto 1 0
+        in_attesa= punto 1 0
+        punteggio= 0
+        fine_gioco= falso
+        libero= falso
+        mentre non $libero {
+            cibo= punto casuale $Colonne casuale $Righe
+            libero= vero
+            se sul_serpente $serpente $cibo { libero= falso } passa
+        }
+        azzera= falso
+    } passa
+
+    # passo a tick fisso (l'intervallo si accorcia col punteggio, minimo 60ms)
+    intervallo= sottrai 140 moltiplica $punteggio 4
+    se minore $intervallo 60 { intervallo= 60 } passa
+    adesso= sdl_millisecondi
+    se non $fine_gioco {
+        se maggiore_uguale sottrai $adesso $ultimo $intervallo {
+            ultimo= $adesso
+            direzione= $in_attesa
+            testa= prendi_indice $serpente 0
+            nuova_colonna= modulo somma colonna $testa colonna $direzione $Colonne
+            nuova_riga= modulo somma riga $testa riga $direzione $Righe
+            nuova_testa= punto $nuova_colonna $nuova_riga
+            # auto-collisione (la coda può allontanarsi, quindi escludila)
+            colpito= falso
+            si= 0
+            mentre minore $si sottrai lunghezza $serpente 1 {
+                se uguale prendi_indice $serpente $si $nuova_testa { colpito= vero } passa
+                si= somma $si 1
+            }
+            se $colpito {
+                fine_gioco= vero
+            } {
+                inserisci_indice $serpente 0 $nuova_testa
+                se uguale $nuova_testa $cibo {
+                    punteggio= somma $punteggio 1
+                    libero= falso
+                    mentre non $libero {
+                        cibo= punto casuale $Colonne casuale $Righe
+                        libero= vero
+                        se sul_serpente $serpente $cibo { libero= falso } passa
+                    }
+                } {
+                    estrai $serpente
+                }
+            }
+        } passa
+    } passa
+
+    # titolo col punteggio
+    se $fine_gioco {
+        sdl_imposta_titolo $finestra concatena concatena "Pangea Serpente - Punteggio: " $punteggio " - Fine Gioco (R per ricominciare)"
+    } {
+        sdl_imposta_titolo $finestra concatena "Pangea Serpente - Punteggio: " $punteggio
+    }
+
+    # disegna: scacchiera leggera, cibo, serpente (testa più chiara)
+    r= 0
+    mentre minore $r $Righe {
+        c= 0
+        mentre minore $c $Colonne {
+            se uguale modulo somma $r $c 2 0 {
+                sdl_imposta_colore $ren 24 24 24 255
+            } {
+                sdl_imposta_colore $ren 30 30 30 255
+            }
+            sdl_riempi_rettangolo $ren moltiplica $c $Cella moltiplica $r $Cella $Cella $Cella
+            c= somma $c 1
+        }
+        r= somma $r 1
+    }
+
+    # cibo (rosso, rientro di 2px)
+    sdl_imposta_colore $ren 220 60 60 255
+    sdl_riempi_rettangolo $ren somma moltiplica colonna $cibo $Cella 2 somma moltiplica riga $cibo $Cella 2 sottrai $Cella 4 sottrai $Cella 4
+
+    # corpo (verde) poi testa (più chiara)
+    i= 1
+    mentre minore $i lunghezza $serpente {
+        segmento= prendi_indice $serpente $i
+        sdl_imposta_colore $ren 40 160 40 255
+        sdl_riempi_rettangolo $ren somma moltiplica colonna $segmento $Cella 1 somma moltiplica riga $segmento $Cella 1 sottrai $Cella 2 sottrai $Cella 2
+        i= somma $i 1
+    }
+    testa= prendi_indice $serpente 0
+    sdl_imposta_colore $ren 90 220 90 255
+    sdl_riempi_rettangolo $ren somma moltiplica colonna $testa $Cella 1 somma moltiplica riga $testa $Cella 1 sottrai $Cella 2 sottrai $Cella 2
+
+    sdl_presenta $ren
+}
+
+# ---- chiusura ----------------------------------------------------------------
+
+sdl_distruggi_renderer $ren
+sdl_distruggi_finestra $finestra
+sdl_esci

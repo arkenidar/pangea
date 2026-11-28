@@ -1,0 +1,47 @@
+# griglia.parole — scacchiera SDL3 minima tramite le parole SDL di pangea.
+# Il "ciao mondo" del collegamento SDL: apre una finestra, disegna una
+# scacchiera bianca/grigia, e si chiude con Esc o il pulsante di chiusura (X).
+#
+# Compila:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
+# Esegui:   ./pangea_sdl italian games/griglia.parole
+
+sdl_avvia
+finestra= sdl_crea_finestra "Pangea scacchiera" 800 600
+ren= sdl_crea_renderer $finestra
+
+attivo= vero
+mentre $attivo {
+    evento= sdl_prossimo_evento
+    mentre non uguale $evento nullo {
+        se uguale $evento sdl_evento_esci { attivo= falso } passa
+        se uguale $evento sdl_evento_chiusura { attivo= falso } passa
+        se uguale $evento sdl_evento_tasto_premuto {
+            se uguale sdl_tasto_evento sdl_tasto_esc { attivo= falso } passa
+        } passa
+        evento= sdl_prossimo_evento
+    }
+
+    sdl_imposta_colore $ren 30 30 30 255
+    sdl_pulisci $ren
+
+    riga= 0
+    mentre minore $riga 12 {
+        colonna= 0
+        mentre minore $colonna 16 {
+            se uguale modulo somma $riga $colonna 2 0 {
+                sdl_imposta_colore $ren 240 240 240 255
+            } {
+                sdl_imposta_colore $ren 110 110 110 255
+            }
+            sdl_riempi_rettangolo $ren moltiplica $colonna 50 moltiplica $riga 50 50 50
+            colonna= somma $colonna 1
+        }
+        riga= somma $riga 1
+    }
+
+    sdl_presenta $ren
+}
+
+sdl_distruggi_renderer $ren
+sdl_distruggi_finestra $finestra
+sdl_esci
