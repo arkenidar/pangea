@@ -3,11 +3,13 @@
 #   make build            compile src/pangea.nim -> ./pangea
 #   make lessons          run every lesson (stages 1–9)
 #   make test             run all English + Italian tests
-#   make clean            remove the compiled binary
+#   make sdl3-win         cross-compile SDL3 for Windows (one-time, sudo)
+#   make sdl-win          cross-compile pangea_sdl.exe for Windows
+#   make clean            remove the compiled binaries
 
 PANGEA := ./pangea
 
-.PHONY: build lessons test clean
+.PHONY: build lessons test sdl3-win sdl-win clean
 
 build:
 	nimble build
@@ -19,5 +21,11 @@ test: build
 	bash bin/bash/test-nim-english.bash
 	bash bin/bash/test-nim-italian.bash
 
+sdl3-win:
+	bash bin/bash/sdl3-windows.bash
+
+sdl-win:
+	bash bin/bash/build-windows.bash
+
 clean:
-	rm -f pangea
+	rm -f pangea pangea_sdl pangea_sdl.exe pangea_sdl_console.exe

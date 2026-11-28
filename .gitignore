@@ -2,3 +2,6 @@
 /pangea
 # SDL-enabled interpreter binary (built via `nimble sdl`)
 /pangea_sdl
+# Windows cross-compiled binaries (see bin/bash/build-windows.bash)
+/pangea_sdl.exe
+/pangea_sdl_console.exe
