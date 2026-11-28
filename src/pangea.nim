@@ -222,6 +222,36 @@ var translateItalian = {
   "set_at": "metti_indice",
   "insert": "inserisci_indice",
   "random": "casuale",
+  # --- SDL words (Nim port) ---
+  "sdl_init": "sdl_avvia",
+  "sdl_create_window": "sdl_crea_finestra",
+  "sdl_create_renderer": "sdl_crea_renderer",
+  "sdl_set_draw_color": "sdl_imposta_colore",
+  "sdl_render_clear": "sdl_pulisci",
+  "sdl_fill_rect": "sdl_riempi_rettangolo",
+  "sdl_present": "sdl_presenta",
+  "sdl_set_window_title": "sdl_imposta_titolo",
+  "sdl_ticks": "sdl_millisecondi",
+  "sdl_poll_event": "sdl_prossimo_evento",
+  "sdl_event_key": "sdl_tasto_evento",
+  "sdl_destroy_renderer": "sdl_distruggi_renderer",
+  "sdl_destroy_window": "sdl_distruggi_finestra",
+  "sdl_quit": "sdl_esci",
+  "sdl_error": "sdl_errore",
+  "sdl_init_video": "sdl_avvia_video",
+  "sdl_event_quit": "sdl_evento_esci",
+  "sdl_event_window_close": "sdl_evento_chiusura",
+  "sdl_event_key_down": "sdl_evento_tasto_premuto",
+  "sdl_key_escape": "sdl_tasto_esc",
+  "sdl_key_return": "sdl_tasto_invio",
+  "sdl_key_space": "sdl_tasto_spazio",
+  "sdl_key_r": "sdl_tasto_r",
+  "sdl_key_x": "sdl_tasto_x",
+  "sdl_key_z": "sdl_tasto_z",
+  "sdl_key_left": "sdl_tasto_sinistra",
+  "sdl_key_right": "sdl_tasto_destra",
+  "sdl_key_down": "sdl_tasto_giu",
+  "sdl_key_up": "sdl_tasto_su",
 }.toTable
 
 proc tr(s: string): string =
@@ -1045,37 +1075,37 @@ when defined(sdl):
     strV($SDL_GetError())
 
   proc registerSdlBuiltins() =
-    wordDefinitions["sdl_init"] = Word(arity: 0, fn: sdlInitFunction)
-    wordDefinitions["sdl_create_window"] = Word(arity: 3, fn: sdlCreateWindowFunction)
-    wordDefinitions["sdl_create_renderer"] = Word(arity: 1, fn: sdlCreateRendererFunction)
-    wordDefinitions["sdl_set_draw_color"] = Word(arity: 5, fn: sdlSetDrawColorFunction)
-    wordDefinitions["sdl_render_clear"] = Word(arity: 1, fn: sdlRenderClearFunction)
-    wordDefinitions["sdl_fill_rect"] = Word(arity: 5, fn: sdlFillRectFunction)
-    wordDefinitions["sdl_present"] = Word(arity: 1, fn: sdlPresentFunction)
-    wordDefinitions["sdl_set_window_title"] = Word(arity: 2, fn: sdlSetWindowTitleFunction)
-    wordDefinitions["sdl_ticks"] = Word(arity: 0, fn: sdlTicksFunction)
-    wordDefinitions["sdl_poll_event"] = Word(arity: 0, fn: sdlPollEventFunction)
-    wordDefinitions["sdl_event_key"] = Word(arity: 0, fn: sdlEventKeyFunction)
-    wordDefinitions["sdl_destroy_renderer"] = Word(arity: 1, fn: sdlDestroyRendererFunction)
-    wordDefinitions["sdl_destroy_window"] = Word(arity: 1, fn: sdlDestroyWindowFunction)
-    wordDefinitions["sdl_quit"] = Word(arity: 0, fn: sdlQuitFunction)
-    wordDefinitions["sdl_error"] = Word(arity: 0, fn: sdlErrorFunction)
+    wordDefinitions[tr("sdl_init")] = Word(arity: 0, fn: sdlInitFunction)
+    wordDefinitions[tr("sdl_create_window")] = Word(arity: 3, fn: sdlCreateWindowFunction)
+    wordDefinitions[tr("sdl_create_renderer")] = Word(arity: 1, fn: sdlCreateRendererFunction)
+    wordDefinitions[tr("sdl_set_draw_color")] = Word(arity: 5, fn: sdlSetDrawColorFunction)
+    wordDefinitions[tr("sdl_render_clear")] = Word(arity: 1, fn: sdlRenderClearFunction)
+    wordDefinitions[tr("sdl_fill_rect")] = Word(arity: 5, fn: sdlFillRectFunction)
+    wordDefinitions[tr("sdl_present")] = Word(arity: 1, fn: sdlPresentFunction)
+    wordDefinitions[tr("sdl_set_window_title")] = Word(arity: 2, fn: sdlSetWindowTitleFunction)
+    wordDefinitions[tr("sdl_ticks")] = Word(arity: 0, fn: sdlTicksFunction)
+    wordDefinitions[tr("sdl_poll_event")] = Word(arity: 0, fn: sdlPollEventFunction)
+    wordDefinitions[tr("sdl_event_key")] = Word(arity: 0, fn: sdlEventKeyFunction)
+    wordDefinitions[tr("sdl_destroy_renderer")] = Word(arity: 1, fn: sdlDestroyRendererFunction)
+    wordDefinitions[tr("sdl_destroy_window")] = Word(arity: 1, fn: sdlDestroyWindowFunction)
+    wordDefinitions[tr("sdl_quit")] = Word(arity: 0, fn: sdlQuitFunction)
+    wordDefinitions[tr("sdl_error")] = Word(arity: 0, fn: sdlErrorFunction)
 
-    wordDefinitions["sdl_init_video"] = constWord(float(SDL_INIT_VIDEO))
-    wordDefinitions["sdl_event_quit"] = constWord(float(SDL_EVENT_QUIT))
-    wordDefinitions["sdl_event_window_close"] = constWord(float(SDL_EVENT_WINDOW_CLOSE_REQUESTED))
-    wordDefinitions["sdl_event_key_down"] = constWord(float(SDL_EVENT_KEY_DOWN))
+    wordDefinitions[tr("sdl_init_video")] = constWord(float(SDL_INIT_VIDEO))
+    wordDefinitions[tr("sdl_event_quit")] = constWord(float(SDL_EVENT_QUIT))
+    wordDefinitions[tr("sdl_event_window_close")] = constWord(float(SDL_EVENT_WINDOW_CLOSE_REQUESTED))
+    wordDefinitions[tr("sdl_event_key_down")] = constWord(float(SDL_EVENT_KEY_DOWN))
 
-    wordDefinitions["sdl_key_escape"] = constWord(float(SDLK_ESCAPE))
-    wordDefinitions["sdl_key_return"] = constWord(float(SDLK_RETURN))
-    wordDefinitions["sdl_key_space"] = constWord(float(SDLK_SPACE))
-    wordDefinitions["sdl_key_r"] = constWord(float(SDLK_R))
-    wordDefinitions["sdl_key_x"] = constWord(float(SDLK_X))
-    wordDefinitions["sdl_key_z"] = constWord(float(SDLK_Z))
-    wordDefinitions["sdl_key_left"] = constWord(float(SDLK_LEFT))
-    wordDefinitions["sdl_key_right"] = constWord(float(SDLK_RIGHT))
-    wordDefinitions["sdl_key_down"] = constWord(float(SDLK_DOWN))
-    wordDefinitions["sdl_key_up"] = constWord(float(SDLK_UP))
+    wordDefinitions[tr("sdl_key_escape")] = constWord(float(SDLK_ESCAPE))
+    wordDefinitions[tr("sdl_key_return")] = constWord(float(SDLK_RETURN))
+    wordDefinitions[tr("sdl_key_space")] = constWord(float(SDLK_SPACE))
+    wordDefinitions[tr("sdl_key_r")] = constWord(float(SDLK_R))
+    wordDefinitions[tr("sdl_key_x")] = constWord(float(SDLK_X))
+    wordDefinitions[tr("sdl_key_z")] = constWord(float(SDLK_Z))
+    wordDefinitions[tr("sdl_key_left")] = constWord(float(SDLK_LEFT))
+    wordDefinitions[tr("sdl_key_right")] = constWord(float(SDLK_RIGHT))
+    wordDefinitions[tr("sdl_key_down")] = constWord(float(SDLK_DOWN))
+    wordDefinitions[tr("sdl_key_up")] = constWord(float(SDLK_UP))
 
 proc registerBuiltins() =
   # Install every built-in word into `wordDefinitions`. Names go through `tr`,
