@@ -23,7 +23,7 @@
 # never hard-codes any grammar: adding a feature means adding a table entry.
 # =============================================================================
 
-import std/[os, tables, strutils, math]
+import std/[os, tables, strutils, math, random]
 
 const pangVersion = "028"
 
@@ -32,7 +32,7 @@ type
   # values (nil / boolean / number / string / table); here each one maps to a
   # single tagged union, so the rest of the code stays type-safe while still
   # behaving like one dynamic value type.
-  ValueKind = enum vkNil, vkBool, vkNum, vkStr, vkTable
+  ValueKind = enum vkNil, vkBool, vkNum, vkStr, vkTable, vkList
 
   # The one dynamic value: every Pangea value is one of these. The `case`
   # field is the tag; only the matching branch's field is valid at a time.
@@ -45,6 +45,7 @@ type
     of vkNum: n: float      # numbers are a single float type, like Lua
     of vkStr: s: string
     of vkTable: t: TableRef[string, Value]
+    of vkList: l: seq[Value]    # ordered list (the array half of Lua tables)
 
   # A "word" is the only unit of the language: it knows its arity (how many
   # argument *phrases* it consumes) and a function that evaluates them.
@@ -141,6 +142,15 @@ var translateItalian = {
   "less": "minore",
   "less_equal": "minore_uguale",
   "greater_equal": "maggiore_uguale",
+  # --- list words (Nim port) ---
+  "list": "lista",
+  "push": "inserisci",
+  "pop": "estrai",
+  "len": "lunghezza",
+  "get_at": "prendi_indice",
+  "set_at": "metti_indice",
+  "insert": "inserisci_indice",
+  "random": "casuale",
 }.toTable
 
 proc tr(s: string): string =
@@ -164,6 +174,7 @@ proc boolV(b: bool): Value = Value(kind: vkBool, b: b)
 proc numV(n: float): Value = Value(kind: vkNum, n: n)
 proc strV(s: string): Value = Value(kind: vkStr, s: s)
 proc tableV(t: TableRef[string, Value]): Value = Value(kind: vkTable, t: t)
+proc listV(s: seq[Value]): Value = Value(kind: vkList, l: s)
 
 proc truthy(v: Value): bool =
   ## Lua truthiness: only `nil` and `false` are falsy; everything else (0,
@@ -194,6 +205,11 @@ proc render(v: Value): string =
     for k, val in v.t[]:
       parts.add k & ": " & render(val)
     "{" & parts.join(", ") & "}"
+  of vkList:
+    var parts: seq[string] = @[]
+    for val in v.l:
+      parts.add render(val)
+    "[" & parts.join(", ") & "]"
 
 proc valuesEqual(a, b: Value): bool =
   # Structural equality for scalars; reference identity for tables (which is
@@ -206,6 +222,13 @@ proc valuesEqual(a, b: Value): bool =
   of vkNum: a.n == b.n
   of vkStr: a.s == b.s
   of vkTable: a.t == b.t
+  of vkList:
+    if a.l.len != b.l.len:
+      return false
+    for i in 0 ..< a.l.len:
+      if not valuesEqual(a.l[i], b.l[i]):
+        return false
+    true
 
 proc parseNum(word: string, f: var float): bool =
   ## true if the whole word is a valid number (mirrors Lua `tonumber`, which
@@ -457,6 +480,83 @@ proc lessEqualFunction(args: seq[int]): Value =
 
 proc greaterEqualFunction(args: seq[int]): Value =
   boolV(numAt(args[0], "greater_equal") >= numAt(args[1], "greater_equal"))
+
+# ---- list & random words -----------------------------------------------------
+# A `list` is an ordered sequence of values -- the "array" half of Lua's
+# tables, which the original Nim port had dropped. Indexes are 0-based, so a
+# position on a game grid is `list col row` and reads back with `get_at`.
+# `random n` returns a random integer in [0, n).
+
+proc listFunction(args: seq[int]): Value =
+  listV(newSeq[Value]())
+
+proc pushFunction(args: seq[int]): Value =
+  let lst = evaluateWord(args[0])
+  if lst.kind != vkList:
+    raise newException(PangError, "push expects a list, got: " & render(lst))
+  lst.l.add evaluateWord(args[1])
+  return lst
+
+proc popFunction(args: seq[int]): Value =
+  let lst = evaluateWord(args[0])
+  if lst.kind != vkList:
+    raise newException(PangError, "pop expects a list, got: " & render(lst))
+  if lst.l.len == 0:
+    return nilV()
+  result = lst.l[^1]
+  discard lst.l.pop()
+
+proc lenFunction(args: seq[int]): Value =
+  let lst = evaluateWord(args[0])
+  if lst.kind != vkList:
+    raise newException(PangError, "len expects a list, got: " & render(lst))
+  numV(float(lst.l.len))
+
+proc getAtFunction(args: seq[int]): Value =
+  let lst = evaluateWord(args[0])
+  let idx = evaluateWord(args[1])
+  if lst.kind != vkList:
+    raise newException(PangError, "get_at expects a list, got: " & render(lst))
+  if idx.kind != vkNum:
+    raise newException(PangError, "get_at expects a number index, got: " & render(idx))
+  let i = idx.n.int
+  if i < 0 or i >= lst.l.len:
+    return nilV()
+  return lst.l[i]
+
+proc setAtFunction(args: seq[int]): Value =
+  let lst = evaluateWord(args[0])
+  let idx = evaluateWord(args[1])
+  let val = evaluateWord(args[2])
+  if lst.kind != vkList:
+    raise newException(PangError, "set_at expects a list, got: " & render(lst))
+  if idx.kind != vkNum:
+    raise newException(PangError, "set_at expects a number index, got: " & render(idx))
+  let i = idx.n.int
+  if i < 0 or i >= lst.l.len:
+    raise newException(PangError, "set_at index out of range: " & $i)
+  lst.l[i] = val
+  return val
+
+proc insertFunction(args: seq[int]): Value =
+  let lst = evaluateWord(args[0])
+  let idx = evaluateWord(args[1])
+  let val = evaluateWord(args[2])
+  if lst.kind != vkList:
+    raise newException(PangError, "insert expects a list, got: " & render(lst))
+  if idx.kind != vkNum:
+    raise newException(PangError, "insert expects a number index, got: " & render(idx))
+  let i = idx.n.int
+  if i < 0 or i > lst.l.len:
+    raise newException(PangError, "insert index out of range: " & $i)
+  lst.l.insert(val, i)
+  return lst
+
+proc randomFunction(args: seq[int]): Value =
+  let n = numAt(args[0], "random")
+  if n <= 0.0:
+    raise newException(PangError, "random expects a positive bound")
+  numV(float(rand(int(n) - 1)))
 
 proc getFunction(args: seq[int]): Value =
   # `get "name"` -- read a variable from the top frame's locals (nil if unset,
@@ -804,6 +904,14 @@ proc registerBuiltins() =
   wordDefinitions[tr("argument")] = Word(arity: 1, fn: argumentFunction)
   wordDefinitions[tr("command_prompt")] = Word(arity: 0, fn: commandPromptFunction)
   wordDefinitions[tr("increment")] = Word(arity: 1, fn: incrementFunction)
+  wordDefinitions[tr("list")] = Word(arity: 0, fn: listFunction)
+  wordDefinitions[tr("push")] = Word(arity: 2, fn: pushFunction)
+  wordDefinitions[tr("pop")] = Word(arity: 1, fn: popFunction)
+  wordDefinitions[tr("len")] = Word(arity: 1, fn: lenFunction)
+  wordDefinitions[tr("get_at")] = Word(arity: 2, fn: getAtFunction)
+  wordDefinitions[tr("set_at")] = Word(arity: 3, fn: setAtFunction)
+  wordDefinitions[tr("insert")] = Word(arity: 3, fn: insertFunction)
+  wordDefinitions[tr("random")] = Word(arity: 1, fn: randomFunction)
 
 proc main() =
   # Entry point. Parse the optional leading "italian" argument, install the
@@ -812,6 +920,7 @@ proc main() =
   if params.len > 0 and params[0] == "italian":
     language = "italian"
     params.delete(0)
+  randomize()               # seed the RNG used by the `random` word
   registerBuiltins()
   echo tr("pang version: ") & pangVersion
   echo "? for help"
