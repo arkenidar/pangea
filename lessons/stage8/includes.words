@@ -1,0 +1,19 @@
+#!/usr/bin/env pangea
+
+# Stage 8 — File includes
+#
+# Run with: ./pangea lessons/stage8/includes.words
+#
+# `!` (arity 1) includes and runs another file. Relative paths resolve against
+# the INCLUDING file's directory, so nested includes work from anywhere.
+
+# Include a small library of reusable words from the sibling lib/ directory:
+! "lib/square.words"
+
+# The included file defined the words `square` and `cube`; both are now
+# available here, exactly as if they had been typed into this program.
+print square 7          # -> 49
+print cube 3            # -> 27
+
+# Includes are how larger programs are composed from parts. See
+# lessons/stage8/lib/square.words for the library itself.

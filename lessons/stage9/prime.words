@@ -1,0 +1,36 @@
+#!/usr/bin/env pangea
+
+# Stage 9 — A complete program: primality test
+#
+# Run with: ./pangea lessons/stage9/prime.words
+#
+# Uses early `return`, a helper word, and trial division up to sqrt(n).
+
+# `is_divisible` — is @1 divisible by @2?
+define_word "is_divisible" 2
+    equal 0 modulus @1 @2
+
+define_word "is_prime" 1 {
+    n= @1
+    if not greater $n 1 {
+        return false            # n <= 1 is not prime
+    } {
+        pass
+    }
+    i= 2
+    while not greater multiply $i $i $n {   # while i*i <= n (trial division)
+        if is_divisible $n $i {
+            return false        # found a divisor -> not prime
+        } {
+            pass
+        }
+        i= add $i 1
+    }
+    return true                 # no divisor found -> prime
+}
+
+print is_prime 2     # -> true
+print is_prime 3     # -> true
+print is_prime 17    # -> true
+print is_prime 20    # -> false
+print is_prime 1     # -> false

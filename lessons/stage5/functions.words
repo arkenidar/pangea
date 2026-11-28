@@ -1,0 +1,33 @@
+#!/usr/bin/env pangea
+
+# Stage 5 — Defining words (functions)
+#
+# Run with: ./pangea lessons/stage5/functions.words
+
+# --- define_word ------------------------------------------------------------
+# `define_word "name" <arity> <body>` (arity 3) adds a NEW word to the
+# language. <arity> is how many argument phrases the word consumes; <body> is a
+# phrase (usually a { ... } block) stored by index and evaluated on each call.
+define_word "square" 1 {
+    return multiply @1 @1      # @1 = the first (1-based) argument
+}
+print square 5                 # -> 25
+
+# `return <value>` (arity 1) exits the word immediately with that value.
+# Without `return`, a word returns the value of its LAST phrase.
+define_word "cube" 1 {
+    multiply @1 multiply @1 @1 # last phrase = the result (no return needed)
+}
+print cube 3                   # -> 27
+
+# --- argument / @n ----------------------------------------------------------
+# Inside a word, `argument n` (or `@n`) reads the n-th argument from the
+# current call frame. Each call pushes a fresh frame with its arguments bound,
+# so a word can take any number of arguments.
+define_word "distance_squared" 2 {
+    return add square @1 square @2   # reuses the `square` word from above
+}
+print distance_squared 3 4     # -> 25  (3^2 + 4^2)
+
+# A word's body runs in a FRESH frame, so its locals never leak into the caller
+# or into other calls (see stage3 for scoping).

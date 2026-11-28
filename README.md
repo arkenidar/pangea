@@ -32,6 +32,81 @@ define_word "factorial" 1
 print factorial 3        # → 6
 ```
 
+## Learning path (lessons)
+
+Progressive, heavily-commented example programs live under [`lessons/`](lessons/),
+grouped by stage — the same structure used by
+[nim-learning-nim-language-system](https://github.com/arkenidar/nim-learning-nim-language-system)
+to teach Nim. Each file is self-contained and runnable.
+
+```
+lessons/
+  stage1/   First contact        (hello, literals, truthiness)
+  stage2/   Polish notation      (arithmetic words, nesting)
+  stage3/   Variables & scoping  (set/get, $name, name=, increment, namespace)
+  stage4/   Control flow         (if/cond, while/repeat, break/continue)
+  stage5/   Defining words       (define_word, @n, return, recursion)
+  stage6/   Strings & input      (escapes, concat, to_number, read_text)
+  stage7/   Bilingual            (Italian keywords, .parole)
+  stage8/   Files & REPL         (! includes, ? help)
+  stage9/   Full programs        (FizzBuzz, primality test)
+```
+
+Run any lesson from the repo root (after `nimble build`):
+
+```sh
+./pangea lessons/stage1/hello.words
+./pangea italian lessons/stage7/italiano.parole   # Italian mode
+```
+
+Run all lessons — and all tests — with one command:
+
+```sh
+bash bin/bash/run-lessons.bash   # or: make lessons
+make test                        # all English + Italian tests
+```
+
+See [`lessons/README.md`](lessons/README.md) for a progressive written reference
+tied to each stage, and [`MANUAL.md`](MANUAL.md) for the full language
+reference.
+
+### Progress checklist
+
+#### Stage 1 — First contact (`lessons/stage1/`)
+- [x] `hello.words` — `print`, comments, the `#!` shebang, whole-number rendering
+- [x] `literals.words` — nil/boolean/number/string values, truthiness, `not`
+
+#### Stage 2 — Polish notation (`lessons/stage2/`)
+- [x] `arithmetic.words` — `add`/`subtract`/`multiply`/`divide`/`modulus`, nested prefix expressions, negatives
+
+#### Stage 3 — Variables & scoping (`lessons/stage3/`)
+- [x] `variables.words` — `set`/`get`/`increment`, `$name`/`name=` sugar, per-call frames
+
+#### Stage 4 — Control flow (`lessons/stage4/`)
+- [x] `conditionals.words` — `if`, comparisons, `cond` (multi-way)
+- [x] `loops.words` — `while`, `repeat`, `break`/`continue`/`return`
+
+#### Stage 5 — Defining words (`lessons/stage5/`)
+- [x] `functions.words` — `define_word`, `@n`/`argument`, `return`, multi-arg words
+- [x] `recursion.words` — self-recursion: factorial and Fibonacci
+
+#### Stage 6 — Strings & input (`lessons/stage6/`)
+- [x] `strings.words` — escapes, `concat`
+- [x] `input.words` — `to_number`, `read_text`
+
+#### Stage 7 — Bilingual (`lessons/stage7/`)
+- [x] `italiano.parole` — Italian keywords, sugar in Italian
+
+#### Stage 8 — Files & REPL (`lessons/stage8/`)
+- [x] `includes.words` (+ `lib/square.words`) — `!` file includes
+- [x] `help.words` — `?` vocabulary listing
+
+#### Stage 9 — Full programs (`lessons/stage9/`)
+- [x] `fizzbuzz.words` — helper word + loop + nested conditionals
+- [x] `prime.words` — trial division with early `return`
+
+All stages (1–9) are complete. 🎉
+
 ## Traits conserved from the original
 
 - A **single self-explicative file** (`src/pangea.nim`, stdlib only).
@@ -50,6 +125,7 @@ print factorial 3        # → 6
 ## Docs
 
 - **[MANUAL.md](MANUAL.md)** — the full manual.
+- **[lessons/](lessons/)** — progressive, commented learning path (stages 1–9).
 - `docs/` — the original HTML documentation.
 - `tests/` — runnable examples (`.words` English, `.parole` Italian).
 

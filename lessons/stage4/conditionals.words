@@ -1,0 +1,37 @@
+#!/usr/bin/env pangea
+
+# Stage 4 — Control flow: conditionals
+#
+# Run with: ./pangea lessons/stage4/conditionals.words
+
+# --- if ---------------------------------------------------------------------
+# `if <cond> <then> <else>` (arity 3) evaluates ONLY the branch that is taken.
+# The other branch is never touched: its phrase is passed by index, not eagerly
+# evaluated, so `if` is lazy.
+print if equal 1 1 "yes" "no"      # -> yes
+print if equal 1 2 "yes" "no"      # -> no
+
+# Comparisons: `equal` works across any value kinds; the numeric ones require
+# numbers. `greater` is original; `less`/`less_equal`/`greater_equal` are
+# additions made by this Nim port.
+print greater 5 3          # -> true
+print less 5 3             # -> false
+print less_equal 5 5       # -> true
+print greater_equal 5 3    # -> true
+
+# --- cond (multi-way, no nesting) -------------------------------------------
+# `cond { c1 r1  c2 r2  ...  else d }` walks (test, result) pairs and returns
+# the first result whose test is truthy. `else` is just `true`, so its phrase
+# is the default clause.
+define_word "grade" 1 {
+    cond {
+        not greater @1 59 "F"
+        not greater @1 69 "D"
+        not greater @1 79 "C"
+        not greater @1 89 "B"
+        else "A"
+    }
+}
+print grade 95     # -> A
+print grade 72     # -> C
+print grade 55     # -> F

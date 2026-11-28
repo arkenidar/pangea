@@ -1,0 +1,12 @@
+#!/usr/bin/env pangea
+
+# Stage 8 — The `?` help word and the REPL
+#
+# Run with: ./pangea lessons/stage8/help.words
+#
+# `?` (arity 0) lists every defined word and its arity. Run this file to see
+# the whole built-in vocabulary. The REPL (run `./pangea` with no file) prints
+# the same banner; `?` works there too, and `exit` leaves the REPL.
+
+print "all defined words and their arities:"
+?

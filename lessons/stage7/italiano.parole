@@ -1,0 +1,35 @@
+#!/usr/bin/env pangea-italian
+
+# Stage 7 — Bilingual mode (Italian)
+#
+# Run with: ./pangea italian lessons/stage7/italiano.parole
+#
+# Pangea is table-driven bilingual. Passing `italian` as the first argument
+# switches every keyword to its Italian twin via a single translation table.
+# The syntax sugar ($name, name=, @n, { }) works identically in both languages.
+
+stampa " Ciao, mondo! "          # print " Ciao, mondo! "
+
+# Arithmetic and comparison words, in Italian:
+stampa somma 5 6                 # add 5 6        -> 11
+stampa sottrai 10 4              # subtract 10 4  -> 6
+stampa moltiplica 6 7            # multiply 6 7   -> 42
+stampa dividi 10 4               # divide 10 4    -> 2.5
+stampa modulo 10 3               # modulus 10 3   -> 1
+
+# Variables and sugar (the sugar is language-independent):
+metti "x" 10                     # set "x" 10
+stampa $x                        # get "x"        -> 10
+incrementa "x"                   # increment "x"
+stampa $x                        # -> 11
+
+# Control flow:
+stampa se uguale 1 1 "si" "no"             # if equal 1 1 "yes" "no"  -> si
+stampa se maggiore 5 3 "vero" "falso"      # if greater 5 3 "true" "false" -> vero
+
+# Defining a word (function) in Italian:
+definisci_parola "fattoriale" 1
+    se uguale 0 argomento 1
+        1
+        moltiplica argomento 1 fattoriale somma -1 argomento 1
+stampa fattoriale 5              # -> 120

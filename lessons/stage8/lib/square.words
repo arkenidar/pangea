@@ -1,0 +1,13 @@
+# Reusable words shared by lessons/stage8/includes.words.
+# This file is loaded via the `!` word, not run directly.
+
+# `square` — multiply a number by itself.
+define_word "square" 1 {
+    multiply @1 @1
+}
+
+# `cube` reuses `square`, showing that a library word can call another word
+# defined in the same included file.
+define_word "cube" 1 {
+    multiply @1 square @1
+}

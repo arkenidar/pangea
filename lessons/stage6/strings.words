@@ -1,0 +1,23 @@
+#!/usr/bin/env pangea
+
+# Stage 6 — Strings and escapes
+#
+# Run with: ./pangea lessons/stage6/strings.words
+
+# Quoted strings are the only literal form. Four escapes are supported:
+#   \"  -> a double quote       \\  -> a backslash
+#   \n  -> newline              \t  -> a tab
+print "quote: \"ok\""        # -> quote: "ok"
+print "backslash: \\"        # -> backslash: \
+print "line1\nline2"         # -> two lines
+print "tab:\tvalue"          # -> tab:   value
+
+# --- concat -----------------------------------------------------------------
+# `concat` (arity 2) joins the RENDERED (printed) forms of two values.
+print concat "a" "b"         # -> ab
+print concat "n=" 42         # -> n=42   (numbers render without ".0")
+
+# Strings are what you pass as variable/function names and file includes
+# (see stage3 and stage8). You can concatenate a variable's value directly.
+set "greeting" "hello"
+print concat $greeting " pangea"   # -> hello pangea

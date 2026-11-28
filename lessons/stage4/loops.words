@@ -1,0 +1,37 @@
+#!/usr/bin/env pangea
+
+# Stage 4 — Control flow: loops
+#
+# Run with: ./pangea lessons/stage4/loops.words
+
+# --- while ------------------------------------------------------------------
+# `while <cond> <body>` (arity 2) re-tests its condition on every turn.
+i= 1
+while not greater $i 5 {
+    print $i
+    i= add $i 1
+}
+
+# --- repeat -----------------------------------------------------------------
+# `repeat <n> <body>` (arity 2) runs its body exactly n times.
+repeat 3 {
+    print "again"
+}
+
+# --- break / continue / return ----------------------------------------------
+# These unwind by raising an internal signal caught by the nearest enclosing
+# loop / word / program. `break <value>` exits the loop yielding that value;
+# `continue` (arity 0) skips to the next turn; `return <value>` exits the word.
+# `pass` (arity 0) is an explicit no-op, used here as an `if` branch filler.
+define_word "first_multiple_of_3" 1 {
+    i= @1
+    while true {
+        if equal 0 modulus $i 3 {
+            break $i        # exit the loop, yielding i
+        } {
+            pass
+        }
+        i= add $i 1
+    }
+}
+print first_multiple_of_3 10   # -> 12  (first multiple of 3 at or after 10)

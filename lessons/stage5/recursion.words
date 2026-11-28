@@ -1,0 +1,26 @@
+#!/usr/bin/env pangea
+
+# Stage 5 — Recursion (the language's signature example)
+#
+# Run with: ./pangea lessons/stage5/recursion.words
+
+# A word can call itself because it is registered in the word table BEFORE its
+# body ever runs. Here is factorial in Polish notation:
+define_word "factorial" 1
+    if equal 0 argument 1
+        1                                             # base case
+        multiply argument 1 factorial add -1 argument 1   # n * factorial(n-1)
+
+print factorial 0    # -> 1
+print factorial 1    # -> 1
+print factorial 5    # -> 120
+
+# The same idea with sugar ({ } blocks and @n): Fibonacci numbers.
+define_word "fib" 1 {
+    if less @1 2 {
+        @1                                  # fib(0)=0, fib(1)=1
+    } {
+        add fib add -1 @1 fib add -2 @1      # fib(n-1) + fib(n-2)
+    }
+}
+print fib 10        # -> 55

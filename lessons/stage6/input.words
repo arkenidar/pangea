@@ -1,0 +1,24 @@
+#!/usr/bin/env pangea
+
+# Stage 6 — Input and conversion
+#
+# Run with: ./pangea lessons/stage6/input.words
+# Try it with input piped in:
+#   echo '42' | ./pangea lessons/stage6/input.words
+
+# --- to_number --------------------------------------------------------------
+# `to_number` (arity 1) parses a string to a number, returning nil if the
+# string is not a number (which then prints as "nil"). Numbers pass through
+# unchanged.
+print to_number "42"          # -> 42
+print to_number "2.5"         # -> 2.5
+print to_number "abc"         # -> nil
+print to_number 7             # -> 7
+
+# --- read_text --------------------------------------------------------------
+# `read_text` (arity 0) reads one line from standard input; it returns the
+# empty string at EOF (so, without piped input, `$raw` is "" and `to_number`
+# returns nil). This is the usual read -> convert -> use round-trip:
+set "raw" read_text           # read one line from stdin
+print concat "you typed: " $raw
+print to_number $raw          # -> 42 if you piped '42'; nil if empty

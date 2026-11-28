@@ -1,0 +1,25 @@
+#!/usr/bin/env pangea
+
+# Stage 1 — Literals, values, and truthiness
+#
+# Run with: ./pangea lessons/stage1/literals.words
+
+# Pangea has five value kinds: nil, boolean, number, string, and table.
+# Numbers are a single float type; strings are the only quoted literal form.
+
+# Booleans and nil are words of arity 0 (they consume nothing):
+print true
+print false
+print nil
+
+# Strings are written in double quotes. See stage6 for escape sequences.
+print "a string literal"
+
+# --- Truthiness (Lua rules) ------------------------------------------------
+# Only `nil` and `false` are falsy; EVERYTHING else is truthy — including 0,
+# the empty string, and empty tables. `if`, `while`, `not` and `cond` all use
+# this rule. `not` (arity 1) negates using truthiness:
+print not true        # -> false
+print not false       # -> true
+print not 0           # -> false   (0 is truthy!)
+print not ""          # -> false   ("" is truthy!)

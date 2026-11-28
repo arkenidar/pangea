@@ -1,0 +1,22 @@
+#!/usr/bin/env pangea
+
+# Stage 1 — First contact: Hello, Pangea!
+#
+# Run this file with (from the repo root):
+#   ./pangea lessons/stage1/hello.words
+#
+# Every Pangea program is a flat list of "words". A word is either a value (a
+# number or a quoted string) or a command that consumes the words that follow
+# it. There is no parser and no syntax tree: evaluation IS the parser.
+
+# `print` is a word of arity 1: it consumes the next phrase, writes its
+# rendered form to standard output, and returns the value it printed.
+print "hello world"
+
+# Comments start with `#` and run to the end of the line. That also makes the
+# `#!/usr/bin/env pangea` shebang on line 1 harmless — the whole line is a
+# comment, so a program file can be marked executable directly.
+
+# Numbers are written literally. `print` renders a whole number without a
+# trailing ".0" (Pangea numbers are a single float type, like Lua).
+print 42

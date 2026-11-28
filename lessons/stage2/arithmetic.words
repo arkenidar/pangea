@@ -1,0 +1,34 @@
+#!/usr/bin/env pangea
+
+# Stage 2 — Polish (prefix) notation and arithmetic
+#
+# Run with: ./pangea lessons/stage2/arithmetic.words
+#
+# Pangea uses Polish notation: the operator comes BEFORE its operands, like a
+# function call. "add 1 2" means "1 + 2".
+
+# `add` (arity 2) sums its two arguments.
+print add 1 2          # -> 3
+
+# `subtract`, `multiply`, `divide` and `modulus` are also arity 2. `subtract`
+# and `divide` are additions made by this Nim port; `add`/`multiply`/`modulus`
+# are the originals.
+print subtract 10 4    # -> 6
+print multiply 6 7     # -> 42
+print divide 10 4      # -> 2.5   (float division)
+print modulus 10 3     # -> 1     (floored, like Lua's %)
+
+# Because every word knows its arity, expressions NEST without parentheses:
+# each operator consumes exactly the number of phrases it needs.
+print add multiply 2 3 4      # add(multiply(2, 3), 4)   -> 10
+print multiply add 2 3 4      # multiply(add(2, 3), 4)    -> 20
+
+# Read the previous line as: `multiply` takes two full phrases — "add 2 3" and
+# "4" — so it is (2 + 3) * 4 = 20, not 2 + (3 * 4). The arity decides grouping.
+
+# Negative numbers are written with a leading minus:
+print add -1 5        # -> 4
+print multiply -3 3   # -> -9
+
+# Division by zero is a clean, named error (uncomment to see it):
+# print divide 1 0

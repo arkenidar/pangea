@@ -1,0 +1,37 @@
+#!/usr/bin/env pangea
+
+# Stage 3 — Variables and scoping
+#
+# Run with: ./pangea lessons/stage3/variables.words
+
+# --- The explicit forms: set / get -----------------------------------------
+# `set "name" <value>` (arity 2) writes a variable; `get "name"` (arity 1)
+# reads it back. Names are STRING literals.
+set "x" 10
+print get "x"         # -> 10
+
+# `increment "name"` (arity 1) adds 1 to a variable and returns the new value —
+# handy as a loop counter.
+increment "x"
+print get "x"         # -> 11
+
+# --- Syntax sugar -----------------------------------------------------------
+# Four shorthand forms rewrite into ordinary words:
+#   $name   ->  get "name"          (read a variable)
+#   name=   ->  set "name" <value>  (write a variable; the value follows)
+#   @n      ->  argument n          (read the n-th argument of a word)
+#   { ... } ->  do ... end          (a block; see stage4/stage5)
+y= 5                  # same as: set "y" 5
+print $y              # same as: print get "y"   -> 5
+
+# --- Scoping ----------------------------------------------------------------
+# Variables live in a call stack of frames. The base frame holds globals; each
+# word call pushes a fresh frame and pops it on return. So a word that writes
+# `x=` writes into ITS OWN frame, leaving the global untouched.
+set "x" 100
+define_word "shadow" 0 {
+    x= 999            # writes into shadow's own local frame
+    print $x          # -> 999
+}
+shadow
+print $x              # -> 100   (global x unchanged)
