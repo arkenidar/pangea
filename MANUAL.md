@@ -223,7 +223,9 @@ compares lists element-wise, so `equal list list` is `true`.
 
 These words are registered only when the interpreter is built with
 `nimble sdl` (see [§21](#21-optional-sdl3-binding)). Handles are ordinary
-integers.
+integers. Like the rest of the language, SDL words are registered through
+`tr()`, so in Italian mode they have Italian names (`sdl_init` → `sdl_avvia`,
+`sdl_create_window` → `sdl_crea_finestra`, etc.).
 
 | EN | A | Description |
 |----|---|-------------|
@@ -493,6 +495,11 @@ the `list` type (for grid positions), this is enough to write real games in
 Pangea itself — see [`games/`](games/) for `grid.words`, `snake.words` and
 `tetris.words`, ported from
 [arkenidar/nim_sdl](https://github.com/arkenidar/nim_sdl).
+
+SDL words are registered through `tr()`, so Italian mode switches them to their
+Italian names too. The games ship bilingual versions — `games/griglia.parole`,
+`games/serpente.parole` and `games/tetris.parole` — run with
+`./pangea_sdl italian games/serpente.parole`.
 
 ```sh
 nimble sdl

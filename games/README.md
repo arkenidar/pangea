@@ -9,9 +9,9 @@ set of generic SDL primitives.
 
 | File           | What it is                                                        |
 |----------------|-------------------------------------------------------------------|
-| `grid.words`   | Checkerboard — the "hello world" of the SDL binding.               |
-| `snake.words`  | Classic Snake (wrap-around, food, score in the window title).      |
-| `tetris.words` | Classic Tetris (7 pieces, 7-bag, rotation + wall kicks, ghost piece, line clear + scoring). |
+| `grid.words` / `griglia.parole`    | Checkerboard — the "hello world" of the SDL binding. |
+| `snake.words` / `serpente.parole`  | Classic Snake (wrap-around, food, score in the window title). |
+| `tetris.words` / `tetris.parole`   | Classic Tetris (7 pieces, 7-bag, rotation + wall kicks, ghost piece, line clear + scoring). |
 
 ## Build
 
@@ -34,6 +34,23 @@ behind `-d:sdl`, so a plain build has no SDL dependency.
 ./pangea_sdl games/snake.words
 ./pangea_sdl games/tetris.words
 ```
+
+## Italian versions
+
+The games are bilingual. Italian translations live alongside the English
+originals and are run with the `italian` flag:
+
+```sh
+./pangea_sdl italian games/griglia.parole
+./pangea_sdl italian games/serpente.parole
+./pangea_sdl italian games/tetris.parole
+```
+
+In Italian mode every keyword, helper word, variable name, SDL word and string
+literal is translated — including the SDL binding itself, which is registered
+through the same `tr()` table as the rest of the language (e.g. `sdl_init` →
+`sdl_avvia`, `sdl_create_window` → `sdl_crea_finestra`, `sdl_key_left` →
+`sdl_tasto_sinistra`).
 
 ## Controls
 
