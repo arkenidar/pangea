@@ -75,6 +75,66 @@ SDL_VIDEODRIVER=dummy timeout 3 ./pangea_sdl games/grid.words
 exit code is expected); the check is simply that the game starts and runs its
 loop without an error.
 
+## Windows (.exe) cross-compilation
+
+You can build a self-contained, console-less `pangea_sdl.exe` for Windows 11
+from this Linux (Debian) checkout and test it under Wine.
+
+### One-time prerequisites
+
+```sh
+sudo apt-get install gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 cmake ninja-build wine
+```
+
+### 1. Cross-compile SDL3 for Windows (once)
+
+SDL3 is linked **statically**, so it must be built for Windows first and
+installed into the mingw sysroot:
+
+```sh
+make sdl3-win    # or: bash bin/bash/sdl3-windows.bash
+```
+
+This downloads SDL3 3.4.20, cross-compiles it with `x86_64-w64-mingw32-gcc`,
+and installs `libSDL3.a` + headers under `/usr/x86_64-w64-mingw32/`.
+
+### 2. Build `pangea_sdl.exe`
+
+```sh
+make sdl-win     # or: nimble sdl-win, or: bash bin/bash/build-windows.bash
+```
+
+This runs `nim c -d:sdl -d:release --os:windows --cpu:amd64 --app:gui
+--gcc.exe:x86_64-w64-mingw32-gcc --gcc.linkerexe:x86_64-w64-mingw32-gcc
+-o:pangea_sdl.exe src/pangea.nim`. The `--app:gui` flag (gcc `-mwindows`)
+produces a **GUI-subsystem** executable, so no console window is shown.
+
+The result is **self-contained**: SDL3 is statically linked, and the only
+imported DLLs are Windows system DLLs — no `SDL3.dll` is needed beside the
+`.exe`.
+
+### 3. Run by drag-and-drop
+
+Drop a `.words` or `.parole` file onto `pangea_sdl.exe`. Windows launches the
+exe with the file's path as its argument and pangea runs it — `.parole` files
+automatically switch to Italian mode.
+
+### 4. Test with Wine
+
+```sh
+SDL_VIDEODRIVER=dummy wine pangea_sdl.exe games/grid.words       # English
+SDL_VIDEODRIVER=dummy wine pangea_sdl.exe games/serpente.parole  # Italian
+```
+
+For debugging, build the console variant (`bash bin/bash/build-windows.bash
+console` → `pangea_sdl_console.exe`) so the banner and any errors are visible.
+Verify self-containment and the GUI subsystem with:
+
+```sh
+x86_64-w64-mingw32-objdump -p pangea_sdl.exe | grep 'DLL Name'   # only system DLLs
+file pangea_sdl.exe   # -> PE32+ ... (GUI) x86-64
+```
+
 ## Implementation notes
 
 - SDL handles (window / renderer) are ordinary integers; grid positions are
