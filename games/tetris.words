@@ -1,0 +1,463 @@
+# tetris.words — classic Tetris via the pangea SDL words (SDL3, raw FFI).
+# A faithful port of sdl3_tetris.nim (arkenidar/nim_sdl) into pangea words.
+#
+# Controls: Left/Right move, Down soft-drops, Up/X rotate clockwise,
+#           Z rotate counter-clockwise, Space hard-drops (restart when over),
+#           R/Enter restart on game over, Escape quits.
+#
+# Build:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
+# Run:    ./pangea_sdl games/tetris.words
+
+# ---- pure helpers ------------------------------------------------------------
+
+# point: [a, b]
+define_word "point" 2 { push push list @1 @2 }
+
+# col_of / row_of
+define_word "col_of" 1 { get_at @1 0 }
+define_word "row_of" 1 { get_at @1 1 }
+
+# rgb: [r, g, b]
+define_word "rgb" 3 { push push push list @1 @2 @3 }
+
+# cell4: [[a,b],[c,d],[e,f],[g,h]]
+define_word "cell4" 8 {
+    push push push push list point @1 @2 point @3 @4 point @5 @6 point @7 @8
+}
+
+# piece_cells: list of 4 board cells for a piece.
+#   @1=shapes @2=sizes @3=kind @4=px @5=py @6=rot
+define_word "piece_cells" 6 {
+    cells= list
+    size= get_at @2 @3
+    shape= get_at @1 @3
+    i= 0
+    while less $i 4 {
+        cell= get_at $shape $i
+        c= col_of $cell
+        r= row_of $cell
+        k= 0
+        while less $k @6 {
+            nc= subtract subtract $size 1 $r
+            nr= $c
+            c= $nc
+            r= $nr
+            k= add $k 1
+        }
+        push $cells point add $c @4 add $r @5
+        i= add $i 1
+    }
+    $cells
+}
+
+# collides: does the piece hit a wall or a filled cell?
+#   @1=board @2=shapes @3=sizes @4=kind @5=px @6=py @7=rot
+define_word "collides" 7 {
+    hit= false
+    cells= piece_cells @2 @3 @4 @5 @6 @7
+    i= 0
+    while less $i 4 {
+        cell= get_at $cells $i
+        c= col_of $cell
+        r= row_of $cell
+        if less $c 0 { hit= true } pass
+        if greater_equal $c 10 { hit= true } pass
+        if greater_equal $r 20 { hit= true } pass
+        if not $hit {
+            if not less $r 0 {
+                if greater get_at get_at @1 $r $c 0 { hit= true } pass
+            } pass
+        } pass
+        i= add $i 1
+    }
+    $hit
+}
+
+# shuffle: Fisher-Yates shuffle of a 7-element list, in place.
+define_word "shuffle" 1 {
+    i= 0
+    while less $i 7 {
+        j= random 7
+        tmp= get_at @1 $i
+        set_at @1 $i get_at @1 $j
+        set_at @1 $j $tmp
+        i= add $i 1
+    }
+    @1
+}
+
+# draw_piece: pop the next kind from a 7-bag (refilling + shuffling when empty).
+#   @1 = the bag (mutated in place); returns the drawn kind.
+define_word "draw_piece" 1 {
+    if equal len @1 0 {
+        i= 0
+        while less $i 7 { push @1 $i i= add $i 1 }
+        shuffle @1
+    } pass
+    pop @1
+}
+
+# draw_cell: fill a 30px board cell (col,row) with color [r,g,b].
+#   @1=ren @2=col @3=row @4=color
+define_word "draw_cell" 4 {
+    sdl_set_draw_color @1 get_at @4 0 get_at @4 1 get_at @4 2 255
+    sdl_fill_rect @1 add add 250 multiply @2 30 1 add multiply @3 30 1 28 28
+}
+
+# ---- SDL window & renderer ---------------------------------------------------
+
+sdl_init
+win= sdl_create_window "Pangea Tetris" 800 600
+ren= sdl_create_renderer $win
+
+# ---- shape data (7 tetrominoes, rotation 0) ----------------------------------
+
+shapes= list
+push $shapes cell4 0 1 1 1 2 1 3 1   # I
+push $shapes cell4 0 0 1 0 0 1 1 1   # O
+push $shapes cell4 1 0 0 1 1 1 2 1   # T
+push $shapes cell4 1 0 2 0 0 1 1 1   # S
+push $shapes cell4 0 0 1 0 1 1 2 1   # Z
+push $shapes cell4 0 0 0 1 1 1 2 1   # J
+push $shapes cell4 2 0 0 1 1 1 2 1   # L
+
+# bounding-box size per piece (I=4, O=2, rest=3)
+sizes= list
+push $sizes 4
+push $sizes 2
+push $sizes 3
+push $sizes 3
+push $sizes 3
+push $sizes 3
+push $sizes 3
+
+# colors: [r,g,b] per piece
+colors= list
+push $colors rgb 0 255 255      # I cyan
+push $colors rgb 255 255 0      # O yellow
+push $colors rgb 160 32 240     # T purple
+push $colors rgb 0 255 0        # S green
+push $colors rgb 255 0 0        # Z red
+push $colors rgb 0 0 255        # J blue
+push $colors rgb 255 165 0      # L orange
+
+# wall-kick offsets to try when a rotation collides
+kicks= list
+push $kicks point 0 0
+push $kicks point -1 0
+push $kicks point 1 0
+push $kicks point 0 -1
+push $kicks point -2 0
+push $kicks point 2 0
+
+# ---- board (20 rows x 10 cols of 0) ------------------------------------------
+
+board= list
+r= 0
+while less $r 20 {
+    rowlist= list
+    c= 0
+    while less $c 10 {
+        push $rowlist 0
+        c= add $c 1
+    }
+    push $board $rowlist
+    r= add $r 1
+}
+
+# ---- game state --------------------------------------------------------------
+
+kind= 0
+px= 3
+py= 0
+prot= 0
+nextkind= 0
+bag= list
+score= 0
+lines= 0
+level= 0
+gameover= false
+last= sdl_ticks
+reset= false
+lock_now= false
+
+# spawn the first two pieces (7-bag)
+nextkind= draw_piece $bag
+kind= $nextkind
+nextkind= draw_piece $bag
+px= 3
+py= 0
+prot= 0
+
+# ---- main loop ---------------------------------------------------------------
+
+running= true
+while $running {
+    # drain events
+    ev= sdl_poll_event
+    while not equal $ev nil {
+        if equal $ev sdl_event_quit { running= false } pass
+        if equal $ev sdl_event_window_close { running= false } pass
+        if equal $ev sdl_event_key_down {
+            if equal sdl_event_key sdl_key_escape { running= false } pass
+            if equal sdl_event_key sdl_key_left {
+                if not $gameover {
+                    if not collides $board $shapes $sizes $kind subtract $px 1 $py $prot { px= subtract $px 1 } pass
+                } pass
+            } pass
+            if equal sdl_event_key sdl_key_right {
+                if not $gameover {
+                    if not collides $board $shapes $sizes $kind add $px 1 $py $prot { px= add $px 1 } pass
+                } pass
+            } pass
+            if equal sdl_event_key sdl_key_down {
+                if not $gameover {
+                    if not collides $board $shapes $sizes $kind $px add $py 1 $prot { py= add $py 1 } pass
+                } pass
+            } pass
+            if equal sdl_event_key sdl_key_up {
+                if not $gameover {
+                    newrot= modulus add $prot 1 4
+                    k= 0
+                    moved= false
+                    while less $k 6 {
+                        koff= get_at $kicks $k
+                        if not $moved {
+                            if not collides $board $shapes $sizes $kind add $px col_of $koff add $py row_of $koff $newrot {
+                                px= add $px col_of $koff
+                                py= add $py row_of $koff
+                                prot= $newrot
+                                moved= true
+                            } pass
+                        } pass
+                        k= add $k 1
+                    }
+                } pass
+            } pass
+            if equal sdl_event_key sdl_key_x {
+                if not $gameover {
+                    newrot= modulus add $prot 1 4
+                    k= 0
+                    moved= false
+                    while less $k 6 {
+                        koff= get_at $kicks $k
+                        if not $moved {
+                            if not collides $board $shapes $sizes $kind add $px col_of $koff add $py row_of $koff $newrot {
+                                px= add $px col_of $koff
+                                py= add $py row_of $koff
+                                prot= $newrot
+                                moved= true
+                            } pass
+                        } pass
+                        k= add $k 1
+                    }
+                } pass
+            } pass
+            if equal sdl_event_key sdl_key_z {
+                if not $gameover {
+                    newrot= modulus add $prot 3 4
+                    k= 0
+                    moved= false
+                    while less $k 6 {
+                        koff= get_at $kicks $k
+                        if not $moved {
+                            if not collides $board $shapes $sizes $kind add $px col_of $koff add $py row_of $koff $newrot {
+                                px= add $px col_of $koff
+                                py= add $py row_of $koff
+                                prot= $newrot
+                                moved= true
+                            } pass
+                        } pass
+                        k= add $k 1
+                    }
+                } pass
+            } pass
+            if equal sdl_event_key sdl_key_space {
+                if $gameover { reset= true } pass
+                if not $gameover {
+                    while not collides $board $shapes $sizes $kind $px add $py 1 $prot {
+                        py= add $py 1
+                    }
+                    lock_now= true
+                } pass
+            } pass
+            if equal sdl_event_key sdl_key_r { if $gameover { reset= true } pass } pass
+            if equal sdl_event_key sdl_key_return { if $gameover { reset= true } pass } pass
+        } pass
+        ev= sdl_poll_event
+    }
+
+    # restart
+    if $reset {
+        board= list
+        r= 0
+        while less $r 20 {
+            rowlist= list
+            c= 0
+            while less $c 10 { push $rowlist 0 c= add $c 1 }
+            push $board $rowlist
+            r= add $r 1
+        }
+        bag= list
+        nextkind= draw_piece $bag
+        kind= $nextkind
+        nextkind= draw_piece $bag
+        px= 3
+        py= 0
+        prot= 0
+        score= 0
+        lines= 0
+        level= 0
+        gameover= false
+        reset= false
+    } pass
+
+    # gravity (fixed tick; interval shortens with level, min 80ms)
+    interval= subtract 700 multiply $level 60
+    if less $interval 80 { interval= 80 } pass
+    now= sdl_ticks
+    if not $gameover {
+        if greater_equal subtract $now $last $interval {
+            last= $now
+            if not collides $board $shapes $sizes $kind $px add $py 1 $prot {
+                py= add $py 1
+            } {
+                lock_now= true
+            }
+        } pass
+    } pass
+
+    # lock the piece, clear lines, spawn next
+    if $lock_now {
+        cells= piece_cells $shapes $sizes $kind $px $py $prot
+        i= 0
+        while less $i 4 {
+            cell= get_at $cells $i
+            c= col_of $cell
+            r= row_of $cell
+            if not less $r 0 {
+                if less $r 20 {
+                    set_at get_at $board $r $c add $kind 1
+                } pass
+            } pass
+            i= add $i 1
+        }
+        # clear full rows from the bottom
+        cleared= 0
+        rr= 19
+        while greater_equal $rr 0 {
+            full= true
+            c= 0
+            while less $c 10 {
+                if equal get_at get_at $board $rr $c 0 { full= false } pass
+                c= add $c 1
+            }
+            if $full {
+                rr2= $rr
+                while greater $rr2 0 {
+                    dst= get_at $board $rr2
+                    src= get_at $board subtract $rr2 1
+                    c= 0
+                    while less $c 10 { set_at $dst $c get_at $src $c c= add $c 1 }
+                    rr2= subtract $rr2 1
+                }
+                c= 0
+                while less $c 10 { set_at get_at $board 0 $c 0 c= add $c 1 }
+                cleared= add $cleared 1
+            } {
+                rr= subtract $rr 1
+            }
+        }
+        # scoring
+        lines= add $lines $cleared
+        if equal $cleared 1 { score= add $score multiply 40 add $level 1 } pass
+        if equal $cleared 2 { score= add $score multiply 100 add $level 1 } pass
+        if equal $cleared 3 { score= add $score multiply 300 add $level 1 } pass
+        if equal $cleared 4 { score= add $score multiply 1200 add $level 1 } pass
+        level= divide subtract $lines modulus $lines 10 10
+        # spawn next
+        kind= $nextkind
+        nextkind= draw_piece $bag
+        px= 3
+        py= 0
+        prot= 0
+        if collides $board $shapes $sizes $kind $px $py $prot { gameover= true } pass
+        lock_now= false
+    } pass
+
+    # draw
+    sdl_set_draw_color $ren 20 20 20 255
+    sdl_render_clear $ren
+
+    # board cells
+    r= 0
+    while less $r 20 {
+        c= 0
+        while less $c 10 {
+            v= get_at get_at $board $r $c
+            if greater $v 0 { draw_cell $ren $c $r get_at $colors subtract $v 1 } pass
+            c= add $c 1
+        }
+        r= add $r 1
+    }
+
+    # ghost piece (dimmed at the hard-drop position)
+    if not $gameover {
+        gy= $py
+        while not collides $board $shapes $sizes $kind $px add $gy 1 $prot {
+            gy= add $gy 1
+        }
+        cells= piece_cells $shapes $sizes $kind $px $gy $prot
+        i= 0
+        while less $i 4 {
+            cell= get_at $cells $i
+            c= col_of $cell
+            r= row_of $cell
+            if not less $r 0 {
+                sdl_set_draw_color $ren 60 60 60 255
+                sdl_fill_rect $ren add add 250 multiply $c 30 2 add multiply $r 30 2 26 26
+            } pass
+            i= add $i 1
+        }
+    } pass
+
+    # current piece
+    if not $gameover {
+        col= get_at $colors $kind
+        cells= piece_cells $shapes $sizes $kind $px $py $prot
+        i= 0
+        while less $i 4 {
+            cell= get_at $cells $i
+            c= col_of $cell
+            r= row_of $cell
+            if not less $r 0 { draw_cell $ren $c $r $col } pass
+            i= add $i 1
+        }
+    } pass
+
+    # next piece preview (right panel)
+    ncol= get_at $colors $nextkind
+    ncells= piece_cells $shapes $sizes $nextkind 0 0 0
+    i= 0
+    while less $i 4 {
+        cell= get_at $ncells $i
+        sdl_set_draw_color $ren get_at $ncol 0 get_at $ncol 1 get_at $ncol 2 255
+        sdl_fill_rect $ren add 570 multiply col_of $cell 30 add 90 multiply row_of $cell 30 28 28
+        i= add $i 1
+    }
+
+    # title
+    sdl_set_window_title $win concat concat concat concat concat "Pangea Tetris - Score: " $score " Lines: " $lines " Level: " $level
+
+    sdl_present $ren
+}
+
+# ---- shutdown ----------------------------------------------------------------
+
+sdl_destroy_renderer $ren
+sdl_destroy_window $win
+sdl_quit
+
+}
+
+

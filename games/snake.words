@@ -1,0 +1,211 @@
+# snake.words — classic Snake via the pangea SDL words (SDL3, raw FFI).
+# A faithful port of sdl3_snake.nim (arkenidar/nim_sdl) into pangea words.
+#
+# Controls: Arrow keys steer. Eat the red food to grow and score.
+#           Game over on self-collision; Space/Enter/R restarts, Esc quits.
+#
+# Build:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
+# Run:    ./pangea_sdl games/snake.words
+
+# ---- pure helpers (list-backed geometry) ------------------------------------
+
+# point: [col, row]
+define_word "point" 2 { push push list @1 @2 }
+
+# col_of / row_of
+define_word "col_of" 1 { get_at @1 0 }
+define_word "row_of" 1 { get_at @1 1 }
+
+# addpos: [a.col + b.col, a.row + b.row]
+define_word "addpos" 2 {
+    point add col_of @1 col_of @2 add row_of @1 row_of @2
+}
+
+# opposite: a + b == [0, 0]
+define_word "opposite" 2 {
+    equal point add col_of @1 col_of @2 add row_of @1 row_of @2 point 0 0
+}
+
+# on_snake: true if pos (@2) is on any segment of snake (@1)
+define_word "on_snake" 2 {
+    hit= false
+    i= 0
+    while less $i len @1 {
+        if equal get_at @1 $i @2 { hit= true } pass
+        i= add $i 1
+    }
+    $hit
+}
+
+# ---- SDL window & renderer ---------------------------------------------------
+
+sdl_init
+win= sdl_create_window "Pangea Snake" 800 600
+ren= sdl_create_renderer $win
+
+# grid geometry (800x600, 20px cells -> 40x30)
+Cols= 40
+Rows= 30
+Cell= 20
+
+# ---- initial state -----------------------------------------------------------
+
+snake= list
+i= 0
+while less $i 3 {
+    push $snake point subtract 20 $i 15
+    i= add $i 1
+}
+dir= point 1 0
+pending= point 1 0
+food= point 0 0
+score= 0
+gameover= false
+last= sdl_ticks
+reset= false
+
+# spawn initial food on a free cell
+free= false
+while not $free {
+    food= point random $Cols random $Rows
+    free= true
+    if on_snake $snake $food { free= false } pass
+}
+
+# ---- main loop ---------------------------------------------------------------
+
+running= true
+while $running {
+    # drain events
+    ev= sdl_poll_event
+    while not equal $ev nil {
+        if equal $ev sdl_event_quit { running= false } pass
+        if equal $ev sdl_event_window_close { running= false } pass
+        if equal $ev sdl_event_key_down {
+            if equal sdl_event_key sdl_key_escape { running= false } pass
+            if equal sdl_event_key sdl_key_left {
+                if not opposite point -1 0 $dir { pending= point -1 0 } pass
+            } pass
+            if equal sdl_event_key sdl_key_right {
+                if not opposite point 1 0 $dir { pending= point 1 0 } pass
+            } pass
+            if equal sdl_event_key sdl_key_up {
+                if not opposite point 0 -1 $dir { pending= point 0 -1 } pass
+            } pass
+            if equal sdl_event_key sdl_key_down {
+                if not opposite point 0 1 $dir { pending= point 0 1 } pass
+            } pass
+            if equal sdl_event_key sdl_key_space { if $gameover { reset= true } pass } pass
+            if equal sdl_event_key sdl_key_r { if $gameover { reset= true } pass } pass
+            if equal sdl_event_key sdl_key_return { if $gameover { reset= true } pass } pass
+        } pass
+        ev= sdl_poll_event
+    }
+
+    # restart
+    if $reset {
+        snake= list
+        i= 0
+        while less $i 3 {
+            push $snake point subtract 20 $i 15
+            i= add $i 1
+        }
+        dir= point 1 0
+        pending= point 1 0
+        score= 0
+        gameover= false
+        free= false
+        while not $free {
+            food= point random $Cols random $Rows
+            free= true
+            if on_snake $snake $food { free= false } pass
+        }
+        reset= false
+    } pass
+
+    # fixed-tick step (interval shortens with score, min 60ms)
+    interval= subtract 140 multiply $score 4
+    if less $interval 60 { interval= 60 } pass
+    now= sdl_ticks
+    if not $gameover {
+        if greater_equal subtract $now $last $interval {
+            last= $now
+            dir= $pending
+            head= get_at $snake 0
+            newcol= modulus add col_of $head col_of $dir $Cols
+            newrow= modulus add row_of $head row_of $dir $Rows
+            newhead= point $newcol $newrow
+            # self-collision (tail may move away, so exclude it)
+            hit= false
+            si= 0
+            while less $si subtract len $snake 1 {
+                if equal get_at $snake $si $newhead { hit= true } pass
+                si= add $si 1
+            }
+            if $hit {
+                gameover= true
+            } {
+                insert $snake 0 $newhead
+                if equal $newhead $food {
+                    score= add $score 1
+                    free= false
+                    while not $free {
+                        food= point random $Cols random $Rows
+                        free= true
+                        if on_snake $snake $food { free= false } pass
+                    }
+                } {
+                    pop $snake
+                }
+            }
+        } pass
+    } pass
+
+    # title with score
+    if $gameover {
+        sdl_set_window_title $win concat concat "Pangea Snake - Score: " $score " - Game Over (R to restart)"
+    } {
+        sdl_set_window_title $win concat "Pangea Snake - Score: " $score
+    }
+
+    # draw: faint checkerboard, food, snake (head brighter)
+    row= 0
+    while less $row $Rows {
+        col= 0
+        while less $col $Cols {
+            if equal modulus add $row $col 2 0 {
+                sdl_set_draw_color $ren 24 24 24 255
+            } {
+                sdl_set_draw_color $ren 30 30 30 255
+            }
+            sdl_fill_rect $ren multiply $col $Cell multiply $row $Cell $Cell $Cell
+            col= add $col 1
+        }
+        row= add $row 1
+    }
+
+    # food (red, 2px inset)
+    sdl_set_draw_color $ren 220 60 60 255
+    sdl_fill_rect $ren add multiply col_of $food $Cell 2 add multiply row_of $food $Cell 2 subtract $Cell 4 subtract $Cell 4
+
+    # body (green) then head (brighter)
+    i= 1
+    while less $i len $snake {
+        seg= get_at $snake $i
+        sdl_set_draw_color $ren 40 160 40 255
+        sdl_fill_rect $ren add multiply col_of $seg $Cell 1 add multiply row_of $seg $Cell 1 subtract $Cell 2 subtract $Cell 2
+        i= add $i 1
+    }
+    head= get_at $snake 0
+    sdl_set_draw_color $ren 90 220 90 255
+    sdl_fill_rect $ren add multiply col_of $head $Cell 1 add multiply row_of $head $Cell 1 subtract $Cell 2 subtract $Cell 2
+
+    sdl_present $ren
+}
+
+# ---- shutdown ----------------------------------------------------------------
+
+sdl_destroy_renderer $ren
+sdl_destroy_window $win
+sdl_quit
+

@@ -1,0 +1,47 @@
+# grid.words — minimal SDL3 checkerboard via the pangea SDL words.
+# The "hello world" of the SDL binding: opens a window, draws a white/gray
+# checkerboard, and closes on Esc or the window close (X) button.
+#
+# Build:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
+# Run:    ./pangea_sdl games/grid.words
+
+sdl_init
+win= sdl_create_window "Pangea checkerboard" 800 600
+ren= sdl_create_renderer $win
+
+running= true
+while $running {
+    ev= sdl_poll_event
+    while not equal $ev nil {
+        if equal $ev sdl_event_quit { running= false } pass
+        if equal $ev sdl_event_window_close { running= false } pass
+        if equal $ev sdl_event_key_down {
+            if equal sdl_event_key sdl_key_escape { running= false } pass
+        } pass
+        ev= sdl_poll_event
+    }
+
+    sdl_set_draw_color $ren 30 30 30 255
+    sdl_render_clear $ren
+
+    row= 0
+    while less $row 12 {
+        col= 0
+        while less $col 16 {
+            if equal modulus add $row $col 2 0 {
+                sdl_set_draw_color $ren 240 240 240 255
+            } {
+                sdl_set_draw_color $ren 110 110 110 255
+            }
+            sdl_fill_rect $ren multiply $col 50 multiply $row 50 50 50
+            col= add $col 1
+        }
+        row= add $row 1
+    }
+
+    sdl_present $ren
+}
+
+sdl_destroy_renderer $ren
+sdl_destroy_window $win
+sdl_quit
