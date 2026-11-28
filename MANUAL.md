@@ -423,7 +423,9 @@ fault), e.g.:
 ## 16. Italian mode (bilingual)
 
 Passing `italian` as the first argument switches every keyword to Italian via
-the `translateItalian` table and `tr()`:
+the `translateItalian` table and `tr()`. Running a `.parole` file also switches
+to Italian automatically (the extension is detected), so the `italian` argument
+is optional for `.parole` files:
 
 ```
 ./pangea italian tests/parole/fattoriale.parole
@@ -499,7 +501,8 @@ Pangea itself — see [`games/`](games/) for `grid.words`, `snake.words` and
 SDL words are registered through `tr()`, so Italian mode switches them to their
 Italian names too. The games ship bilingual versions — `games/griglia.parole`,
 `games/serpente.parole` and `games/tetris.parole` — run with
-`./pangea_sdl italian games/serpente.parole`.
+`./pangea_sdl games/serpente.parole` (the `.parole` extension selects Italian
+automatically).
 
 ```sh
 nimble sdl

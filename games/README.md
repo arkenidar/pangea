@@ -38,12 +38,13 @@ behind `-d:sdl`, so a plain build has no SDL dependency.
 ## Italian versions
 
 The games are bilingual. Italian translations live alongside the English
-originals and are run with the `italian` flag:
+originals; the `.parole` extension selects Italian automatically (no flag
+needed):
 
 ```sh
-./pangea_sdl italian games/griglia.parole
-./pangea_sdl italian games/serpente.parole
-./pangea_sdl italian games/tetris.parole
+./pangea_sdl games/griglia.parole
+./pangea_sdl games/serpente.parole
+./pangea_sdl games/tetris.parole
 ```
 
 In Italian mode every keyword, helper word, variable name, SDL word and string

@@ -6,7 +6,7 @@
 #           ricomincia a fine partita), R/Invio ricominciano, Esc esce.
 #
 # Compila:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
-# Esegui:   ./pangea_sdl italian games/tetris.parole
+# Esegui:   ./pangea_sdl games/tetris.parole
 
 # ---- aiuti puri --------------------------------------------------------------
 

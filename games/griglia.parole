@@ -3,7 +3,7 @@
 # scacchiera bianca/grigia, e si chiude con Esc o il pulsante di chiusura (X).
 #
 # Compila:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
-# Esegui:   ./pangea_sdl italian games/griglia.parole
+# Esegui:   ./pangea_sdl games/griglia.parole
 
 sdl_avvia
 finestra= sdl_crea_finestra "Pangea scacchiera" 800 600
