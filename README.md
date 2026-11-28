@@ -119,6 +119,10 @@ All stages (1–9) are complete. 🎉
 ## Additions over the original
 
 - New words: `subtract`, `divide`, `concat`, `less`, `less_equal`, `greater_equal`.
+- A `list` value type and words (`list`, `push`, `pop`, `len`, `get_at`,
+  `set_at`, `insert`) plus `random` — the "array" half of Lua tables that the
+  port had dropped, needed by the games below.
+- An **optional** SDL3 binding (behind `-d:sdl`) exposing SDL as words.
 - Nicer error messages (with source line numbers), a typed `Value`, and
   exception-based control flow.
 
@@ -128,6 +132,22 @@ All stages (1–9) are complete. 🎉
 - **[lessons/](lessons/)** — progressive, commented learning path (stages 1–9).
 - `docs/` — the original HTML documentation.
 - `tests/` — runnable examples (`.words` English, `.parole` Italian).
+- [`games/`](games/) — graphical SDL3 games written in Pangea itself.
+
+## Games (SDL3)
+
+With the optional SDL3 binding you can write graphical programs — and whole
+games — in Pangea itself. [`games/`](games/) ports the raw-FFI SDL3 examples
+from [arkenidar/nim_sdl](https://github.com/arkenidar/nim_sdl):
+
+- `games/grid.words` — checkerboard.
+- `games/snake.words` — classic Snake.
+- `games/tetris.words` — classic Tetris.
+
+```sh
+nimble sdl                       # build with SDL3 (or: nim c -d:sdl src/pangea.nim)
+./pangea_sdl games/snake.words
+```
 
 ## Test
 

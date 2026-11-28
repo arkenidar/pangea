@@ -27,6 +27,7 @@ relative to the original Lua implementation.
 18. [Words added by the port](#18-words-added-by-the-port)
 19. [Testing](#19-testing)
 20. [License](#20-license)
+21. [Optional SDL3 binding](#21-optional-sdl3-binding)
 
 ---
 
@@ -53,6 +54,12 @@ Nim file (`src/pangea.nim`) with no dependencies beyond the standard library.
 ```sh
 nimble build                      # compiles src/pangea.nim into ./pangea
 nimble run pangea                 # build (if needed) and run
+```
+
+To build with optional SDL3 support (see [§21](#21-optional-sdl3-binding)):
+
+```sh
+nimble sdl                        # compiles src/pangea.nim into ./pangea_sdl
 ```
 
 Run programs in three ways:
@@ -106,7 +113,7 @@ that one block (see `executeProgram`).
 
 ## 5. Values and truthiness
 
-Pangea has five value kinds, mapped to a single tagged union in Nim:
+Pangea has six value kinds, mapped to a single tagged union in Nim:
 
 | Kind    | Nim field    | Example literal          |
 |---------|--------------|--------------------------|
@@ -115,6 +122,7 @@ Pangea has five value kinds, mapped to a single tagged union in Nim:
 | number  | `n` (float)  | `42`, `-1`, `2.5`        |
 | string  | `s`          | `"hello"`                |
 | table   | `t`          | via `namespace`          |
+| list    | `l` (seq)    | `list`, `push list 1`    |
 
 **Truthiness** follows Lua: only `nil` and `false` are falsy; everything else
 (including `0`, `""`, and empty tables) is truthy. `if`, `while`, `not` and
@@ -193,6 +201,46 @@ additions made by this Nim port.
 | `variable_get` | `prendi_variabile` | 2 | Read from an explicit namespace |
 | `variable_set` | `metti_variabile` | 3 | Write into an explicit namespace |
 | `namespace` | — | 0 | Return the current frame's variables table |
+
+### Lists
+
+A `list` is an ordered sequence of values — the "array" half of Lua's tables,
+which the original Nim port had dropped. Indexes are **0-based**. `equal`
+compares lists element-wise, so `equal list list` is `true`.
+
+| EN | IT | A | Description |
+|----|----|---|-------------|
+| `list` ⭐ | `lista` | 0 | New empty list |
+| `push` ⭐ | `inserisci` | 2 | Append a value; returns the list |
+| `pop` ⭐ | `estrai` | 1 | Remove & return the last element (nil if empty) |
+| `len` ⭐ | `lunghezza` | 1 | Number of elements |
+| `get_at` ⭐ | `prendi_indice` | 2 | Element at 0-based index (nil if out of range) |
+| `set_at` ⭐ | `metti_indice` | 3 | Write element at 0-based index |
+| `insert` ⭐ | `inserisci_indice` | 3 | Insert at 0-based index |
+| `random` ⭐ | `casuale` | 1 | Random integer in `[0, n)` |
+
+### SDL (optional — only when built with `-d:sdl`)
+
+These words are registered only when the interpreter is built with
+`nimble sdl` (see [§21](#21-optional-sdl3-binding)). Handles are ordinary
+integers.
+
+| EN | A | Description |
+|----|---|-------------|
+| `sdl_init` | 0 | Initialise SDL video (returns a boolean) |
+| `sdl_create_window` | 3 | `sdl_create_window "title" w h` → window handle |
+| `sdl_create_renderer` | 1 | → renderer handle |
+| `sdl_set_draw_color` | 5 | Set the draw colour `r g b a` |
+| `sdl_render_clear` | 1 | Clear the renderer |
+| `sdl_fill_rect` | 5 | Fill a rectangle `x y w h` |
+| `sdl_present` | 1 | Present the frame |
+| `sdl_set_window_title` | 2 | Set the window title |
+| `sdl_ticks` | 0 | Milliseconds since SDL init |
+| `sdl_poll_event` | 0 | Event type (number) or `nil` if none |
+| `sdl_event_key` | 0 | Keycode of the last polled event |
+| `sdl_destroy_renderer` / `sdl_destroy_window` / `sdl_quit` | 1/1/0 | Cleanup |
+| `sdl_error` | 0 | Last SDL error string |
+| `sdl_event_*`, `sdl_key_*` | 0 | Event-type / keycode constants |
 
 ### Functions and files
 
@@ -431,3 +479,28 @@ bash bin/bash/test-nim-italian.bash
 
 MIT — see [LICENSE](LICENSE). Original Lua implementation © 2021 Dario
 Cangialosi.
+
+## 21. Optional SDL3 binding
+
+When built with `nimble sdl` (equivalently `nim c -d:sdl src/pangea.nim`), the
+interpreter additionally links SDL3 and registers the SDL words listed above, so
+`.words` programs can open a window, draw rectangles, and read keyboard events.
+The default `nimble build` stays stdlib-only — the entire binding lives behind
+`when defined(sdl)` in `src/pangea.nim`.
+
+SDL handles (window / renderer) are exposed as ordinary integers. Combined with
+the `list` type (for grid positions), this is enough to write real games in
+Pangea itself — see [`games/`](games/) for `grid.words`, `snake.words` and
+`tetris.words`, ported from
+[arkenidar/nim_sdl](https://github.com/arkenidar/nim_sdl).
+
+```sh
+nimble sdl
+./pangea_sdl games/snake.words
+```
+
+Headless smoke test (no display needed; the dummy driver auto-quits):
+
+```sh
+SDL_VIDEODRIVER=dummy timeout 3 ./pangea_sdl games/grid.words
+```
