@@ -1,0 +1,20 @@
+# smoke.words — minimal headless SDL3 smoke test.
+# Opens a window, creates a renderer, draws and presents one frame, then tears
+# down and quits. No display, game loop or timeout needed.
+#
+# Run (headless):
+#   SDL_VIDEODRIVER=dummy ./pangea_sdl games/smoke.words
+# Expected output: true (sdl_init), 0 (window handle), 1 (renderer handle),
+# then it exits 0.
+
+print sdl_init
+win= sdl_create_window "smoke" 320 240
+print $win
+ren= sdl_create_renderer $win
+print $ren
+sdl_set_draw_color $ren 30 30 30 255
+sdl_render_clear $ren
+sdl_present $ren
+sdl_destroy_renderer $ren
+sdl_destroy_window $win
+sdl_quit
