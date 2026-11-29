@@ -517,4 +517,5 @@ SDL_VIDEODRIVER=dummy timeout 3 ./pangea_sdl games/grid.words
 
 A self-contained Windows `.exe` can also be cross-compiled from Linux (see
 [`games/README.md`](games/README.md) — `make sdl3-win` then `make sdl-win`) and
-used by drag-and-drop; `.parole` files switch to Italian automatically.
+used by drag-and-drop; `.parole` files switch to Italian automatically. Termux
+(Android) builds natively with `make termux`.

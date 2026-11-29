@@ -101,7 +101,7 @@ and installs `libSDL3.a` + headers under `/usr/x86_64-w64-mingw32/`.
 ### 2. Build `pangea_sdl.exe`
 
 ```sh
-make sdl-win     # or: nimble sdl-win, or: bash bin/bash/build-windows.bash
+make sdl-win     # or: nimble sdl_win, or: bash bin/bash/build-windows.bash
 ```
 
 This runs `nim c -d:sdl -d:release --os:windows --cpu:amd64 --app:gui
@@ -183,6 +183,32 @@ objdump -p pangea_sdl.exe | grep Subsystem     # 00000002 (Windows GUI)
 SDL3 is linked statically, so the `.exe` is self-contained: drop a `.words` or
 `.parole` file onto `pangea_sdl.exe` to run it (`.parole` switches to Italian
 automatically).
+
+## Termux (Android)
+
+Pangea also builds natively in [Termux](https://termux.dev/) (Android — and,
+hostable on Windows 11). SDL3 links **dynamically** via `-d:sdlDyn` against the
+Termux prefix, so no hardcoded library path is assumed.
+
+### Build
+
+```sh
+pkg install nim cmake ninja clang   # one-time prerequisites
+make termux                         # or: bash bin/bash/build-termux.bash
+```
+
+This builds SDL3 from source into `$PREFIX`, then builds `./pangea` (stdlib) and
+`./pangea_sdl` (SDL3).
+
+### Run
+
+```sh
+SDL_VIDEODRIVER=dummy ./pangea_sdl games/grid.words      # headless
+SDL_VIDEODRIVER=dummy ./pangea_sdl games/serpente.parole # Italian
+```
+
+Install [Termux:X11](https://github.com/termux/termux-x11) for a real window
+(the X11 video driver is used automatically when available).
 
 ## Implementation notes
 
