@@ -135,6 +135,55 @@ x86_64-w64-mingw32-objdump -p pangea_sdl.exe | grep 'DLL Name'   # only system D
 file pangea_sdl.exe   # -> PE32+ ... (GUI) x86-64
 ```
 
+## Native Windows 11 build
+
+You can also build `pangea_sdl` *on* Windows 11 itself (MSYS2 MinGW-w64, no
+Wine and no SDL source build).
+
+### Prerequisites
+
+```sh
+pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils \
+  mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-SDL3
+```
+
+This puts `gcc` and `objdump` on `PATH` and installs
+`/mingw64/lib/libSDL3.a` and `/mingw64/include/SDL3` (SDL 3.4.20).
+
+### Build
+
+```sh
+nim c -d:sdl -d:release --app:gui -o:pangea_sdl.exe src/pangea.nim
+nim c -d:sdl -d:release --app:console -o:pangea_sdl_console.exe src/pangea.nim
+```
+
+`--app:gui` produces a self-contained, console-less `pangea_sdl.exe` for
+drag-and-drop; the console variant is handy for debugging and headless tests.
+
+Or use the convenience script: `bash bin/bash/build-windows-native.bash` (pass
+`console` for the console variant).
+
+### Test (headless)
+
+`games/smoke.words` opens a window, creates a renderer, draws and presents one
+frame, then tears down and quits — no display, game loop or `timeout` needed:
+
+```sh
+SDL_VIDEODRIVER=dummy ./pangea_sdl_console.exe games/smoke.words
+# -> true 0 1   (sdl_init, window handle, renderer handle)  ...then exits 0
+```
+
+### Verify
+
+```sh
+objdump -p pangea_sdl.exe | grep 'DLL Name'   # only system DLLs — no SDL3.dll
+objdump -p pangea_sdl.exe | grep Subsystem     # 00000002 (Windows GUI)
+```
+
+SDL3 is linked statically, so the `.exe` is self-contained: drop a `.words` or
+`.parole` file onto `pangea_sdl.exe` to run it (`.parole` switches to Italian
+automatically).
+
 ## Implementation notes
 
 - SDL handles (window / renderer) are ordinary integers; grid positions are
