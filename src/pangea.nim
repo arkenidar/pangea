@@ -92,9 +92,16 @@ when defined(sdl):
   when defined(windows):
     {.passL: "-Wl,-Bstatic -lSDL3 -Wl,-Bdynamic -lkernel32 -luser32 -lgdi32 -lwinmm -limm32 -lole32 -loleaut32 -lversion -luuid -ladvapi32 -lsetupapi -lshell32 -ldinput8".}
   elif defined(linux):
-    {.passL: "-L/usr/local/lib -Wl,-Bstatic -lSDL3 -Wl,-Bdynamic -pthread -lm".}
+    when defined(sdlDyn):
+      # Dynamic link against SDL3 wherever it is installed (e.g. Termux's
+      # prefix); used by the Termux build.
+      {.passL: "-lSDL3 -pthread -lm".}
+    else:
+      # Static, self-contained Linux binary (SDL3 in /usr/local).
+      {.passL: "-L/usr/local/lib -Wl,-Bstatic -lSDL3 -Wl,-Bdynamic -pthread -lm".}
   else:
-    {.passL: "-L/usr/local/lib -Wl,-rpath,/usr/local/lib -lSDL3".}
+    # Other Unix-like platforms (macOS, Android/Termux, ...): dynamic link.
+    {.passL: "-lSDL3".}
 
 const pangVersion = "028"
 
