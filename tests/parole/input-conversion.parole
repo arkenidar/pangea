@@ -1,4 +1,5 @@
 #!/usr/bin/env pangea-italian
+! "it.dictionary"
 
 stampa " comportamento conversione input "
 stampa numero_da_testo "42"

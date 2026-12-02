@@ -1,4 +1,5 @@
 #!/usr/bin/env pangea-italian
+! "it.dictionary"
 
 stampa " escape quote: \"ok\" "
 stampa " escape slash: \\ "

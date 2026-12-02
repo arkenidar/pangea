@@ -1,4 +1,5 @@
 #!/usr/bin/env pangea-italian
+! "it.dictionary"
 
 definisci_parola "multiplo" 2
   uguale 0 modulo argomento 2 argomento 1

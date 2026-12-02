@@ -1,4 +1,5 @@
 #!/usr/bin/env pangea-italian
+! "it.dictionary"
 
 # verifica numero primo (con ritorno anticipato)
 

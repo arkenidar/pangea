@@ -1,4 +1,5 @@
 #!/usr/bin/env pangea-italian
+! "it.dictionary"
 
 stampa " fattoriale di 4 (4!) gioco matematico "
 ! "fattoriale.parole"

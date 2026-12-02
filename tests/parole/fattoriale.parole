@@ -1,4 +1,5 @@
 #!/usr/bin/env pangea-italian
+! "it.dictionary"
 
 definisci_parola "fattoriale" 1
   se uguale 0 argomento 1

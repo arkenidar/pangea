@@ -1,3 +1,4 @@
+! "it.dictionary"
 # tetris.parole — il classico Tetris tramite le parole SDL di pangea.
 # Una fedele traduzione di sdl3_tetris.nim (arkenidar/nim_sdl) in parole pangea.
 #

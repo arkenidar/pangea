@@ -1,4 +1,5 @@
 #!/usr/bin/env pangea-italian
+! "it.dictionary"
 
 definisci_parola "quadrato" 1 {
     ritorna moltiplica @1 @1

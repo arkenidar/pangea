@@ -1,3 +1,4 @@
+! "it.dictionary"
 # griglia.parole — scacchiera SDL3 minima tramite le parole SDL di pangea.
 # Il "ciao mondo" del collegamento SDL: apre una finestra, disegna una
 # scacchiera bianca/grigia, e si chiude con Esc o il pulsante di chiusura (X).

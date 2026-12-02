@@ -158,11 +158,29 @@ type
     args: seq[Value]
     vars: TableRef[string, Value]
 
+  # Locale / cultural-adaptation model. Every built-in has a *canonical* name
+  # (English, used as a neutral identity) plus, per loaded locale, a surface
+  # spelling in that locale's language/script. Each canonical key belongs to a
+  # Domain, which lets a locale (or a run-time flag) localize some components
+  # while keeping others (e.g. the SDL binding) canonical.
+  Domain = enum
+    dcCore, dcArithmetic, dcComparison, dcString, dcList, dcError, dcSdl, dcMeta
+
+  Locale = object
+    code: string                 # short code, e.g. "it", "zh"
+    name: string                 # human-readable name
+    translated: set[Domain]      # which components this locale localizes
+    surface: Table[string, string] # canonical -> surface spelling
+
 # The interpreter is a small set of global tables, mirroring the original's
 # file-scoped Lua locals. `words`, `stringLiterals` and `wordLines` are three
 # parallel sequences indexed by the same word position.
 var
-  language = ""              # "" = English, "italian" = Italian
+  activeLocale: Locale             # currently selected locale (empty = English)
+  locales = initTable[string, Locale]()      # code -> Locale (loaded dictionaries)
+  canonicalDomain = initTable[string, Domain]() # canonical key -> its Domain
+  resolveTable = initTable[string, string]()    # surface token -> canonical key
+  maskedDomains: set[Domain] = {} # components forced to stay canonical (--no-translate)
   words: seq[string] = @[]   # the tokenized program, appended per program
   stringLiterals: seq[bool] = @[] # true at i => words[i] is a string literal
   wordLines: seq[int] = @[]  # source line of each token (nicer error messages)
@@ -170,110 +188,218 @@ var
   callStack = @[Frame(args: @[], vars: newTable[string, Value]())] # scoping
   fileDirStack: seq[string] = @[] # stack of dirs for relative file includes
 
-# The bilingual layer: English is canonical, and `tr()` maps every word to its
-# Italian twin at runtime when `language == "italian"`. Words such as `?`, `!`
-# and `namespace` are intentionally absent (used identically in both
-# languages). The new Nim-port words are listed at the bottom.
-var translateItalian = {
-  "pang version: ": "pang versione: ",
-  "exit": "esci",
-  "print": "stampa",
-  "define_word": "definisci_parola",
-  "multiply": "moltiplica",
-  "argument": "argomento",
-  "do": "fai",
-  "end": "fine",
-  "set": "metti",
-  "get": "prendi",
-  "variable_set": "metti_variabile",
-  "variable_get": "prendi_variabile",
-  "caller_set": "metti_chiamante",
-  "caller_get": "prendi_chiamante",
-  "while": "mentre",
-  "not": "non",
-  "greater": "maggiore",
-  "if": "se",
-  "equal": "uguale",
-  "modulus": "modulo",
-  "string": "stringa",
-  "add": "somma",
-  "true": "vero",
-  "false": "falso",
-  "dont": "non_fare",
-  "pass": "passa",
-  "nil": "nullo",
-  "return": "ritorna",
-  "break": "interrompi",
-  "continue": "continua",
-  "else": "altrimenti",
-  "conditional": "condizionale",
-  "word:": "parola:",
-  " definition not found": " definizione non trovata",
-  "command_prompt": "richiesta_comandi",
-  "read_text": "leggi_testo",
-  "to_number": "numero_da_testo",
-  "repeat": "ripeti",
-  "increment": "incrementa",
-  # --- new words added by the Nim port ---
-  "subtract": "sottrai",
-  "divide": "dividi",
-  "concat": "concatena",
-  "less": "minore",
-  "less_equal": "minore_uguale",
-  "greater_equal": "maggiore_uguale",
-  # --- list words (Nim port) ---
-  "list": "lista",
-  "push": "inserisci",
-  "pop": "estrai",
-  "len": "lunghezza",
-  "get_at": "prendi_indice",
-  "set_at": "metti_indice",
-  "insert": "inserisci_indice",
-  "random": "casuale",
-  # --- SDL words (Nim port) ---
-  "sdl_init": "sdl_avvia",
-  "sdl_create_window": "sdl_crea_finestra",
-  "sdl_create_renderer": "sdl_crea_renderer",
-  "sdl_set_draw_color": "sdl_imposta_colore",
-  "sdl_render_clear": "sdl_pulisci",
-  "sdl_fill_rect": "sdl_riempi_rettangolo",
-  "sdl_present": "sdl_presenta",
-  "sdl_set_window_title": "sdl_imposta_titolo",
-  "sdl_ticks": "sdl_millisecondi",
-  "sdl_poll_event": "sdl_prossimo_evento",
-  "sdl_event_key": "sdl_tasto_evento",
-  "sdl_destroy_renderer": "sdl_distruggi_renderer",
-  "sdl_destroy_window": "sdl_distruggi_finestra",
-  "sdl_quit": "sdl_esci",
-  "sdl_error": "sdl_errore",
-  "sdl_init_video": "sdl_avvia_video",
-  "sdl_event_quit": "sdl_evento_esci",
-  "sdl_event_window_close": "sdl_evento_chiusura",
-  "sdl_event_key_down": "sdl_evento_tasto_premuto",
-  "sdl_key_escape": "sdl_tasto_esc",
-  "sdl_key_return": "sdl_tasto_invio",
-  "sdl_key_space": "sdl_tasto_spazio",
-  "sdl_key_r": "sdl_tasto_r",
-  "sdl_key_x": "sdl_tasto_x",
-  "sdl_key_z": "sdl_tasto_z",
-  "sdl_key_left": "sdl_tasto_sinistra",
-  "sdl_key_right": "sdl_tasto_destra",
-  "sdl_key_down": "sdl_tasto_giu",
-  "sdl_key_up": "sdl_tasto_su",
-}.toTable
+# ---- locale / cultural-adaptation layer ------------------------------------
+# English is the *canonical* identity of every word; loaded locales supply
+# surface spellings (Italian, Chinese, ...) for the components they opt into
+# translating. Two directions replace the old `tr()`:
+#   * surface(canonical) -> the active locale's spelling (emit side: sugar
+#     rewrite, error strings, banner);
+#   * resolve(token)     -> the canonical id (match side: structural `do`/`end`
+#     checks, REPL `exit`, definition lookup).
+# Dictionaries are *mapping-include* libraries: a `.dictionary` file is pulled
+# in with `!` (like any other source library) and supplies the canonical<->surface
+# spellings for one locale. English is the canonical identity and needs none.
 
-proc tr(s: string): string =
-  ## translate / traduci -- resolve an English word to its Italian form when
-  ## running in Italian mode; otherwise return it unchanged. Used everywhere a
-  ## keyword is produced or matched, so flipping one string retargets the
-  ## entire language.
-  if language == "italian":
-    if translateItalian.hasKey(s):
-      return translateItalian[s]
-    # an unknown key is not fatal: warn once and fall back to the English word
-    echo "can't translate: " & s
-    return s
-  return s
+const
+  dictionaryPrefixLocale    = "# locale:"
+  dictionaryPrefixName      = "# name:"
+  dictionaryPrefixTranslate = "# translate:"
+
+proc parseDomain(name: string): Domain =
+  case name
+  of "core": dcCore
+  of "arithmetic": dcArithmetic
+  of "comparison": dcComparison
+  of "string": dcString
+  of "list": dcList
+  of "error": dcError
+  of "sdl": dcSdl
+  of "meta": dcMeta
+  else: dcMeta
+
+proc parseDomainList(list: string): set[Domain] =
+  ## Parse a comma-separated list of domain names (`sdl,list`), with `all` as a
+  ## shorthand for every domain.
+  for tok in list.split(','):
+    let t = tok.strip()
+    if t == "all":
+      result = {dcCore, dcArithmetic, dcComparison, dcString, dcList, dcError,
+                dcSdl, dcMeta}
+    elif t.len > 0:
+      result.incl parseDomain(t)
+
+proc newLocale(): Locale =
+  result.surface = initTable[string, string]()
+
+proc loadDictionaryString(content: string) =
+  ## Parse one dictionary (`.dictionary`) and register its locale in `locales`.
+  var loc = newLocale()
+  var section = dcMeta
+  for raw in content.splitLines():
+    let line = raw.strip()
+    if line.len == 0:
+      continue
+    if line[0] == '#':
+      if line.startsWith(dictionaryPrefixLocale):
+        loc.code = line[dictionaryPrefixLocale.len .. ^1].strip()
+      elif line.startsWith(dictionaryPrefixName):
+        loc.name = line[dictionaryPrefixName.len .. ^1].strip()
+      elif line.startsWith(dictionaryPrefixTranslate):
+        for tok in strutils.splitWhitespace(line[dictionaryPrefixTranslate.len .. ^1]):
+          if tok == "all":
+            loc.translated = {dcCore, dcArithmetic, dcComparison, dcString,
+                              dcList, dcError, dcSdl, dcMeta}
+          else:
+            loc.translated.incl parseDomain(tok)
+      continue
+    if line[0] == '[' and line[^1] == ']':
+      section = parseDomain(line[1 .. ^2].strip())
+      continue
+    let eq = line.find('=')
+    if eq > 0:
+      let canonical = line[0 ..< eq].strip()
+      let surf = line[eq + 1 .. ^1].strip()
+      if canonical.len > 0 and surf.len > 0:
+        loc.surface[canonical] = surf
+        canonicalDomain[canonical] = section
+        # Record the reverse mapping eagerly, even for components that are not
+        # compiled in (e.g. SDL in a stdlib-only build), so we can recognize
+        # their surface names later and give a helpful hint.
+        resolveTable[canonical] = canonical
+        resolveTable[surf] = canonical
+  if loc.code.len > 0:
+    locales[loc.code] = loc
+
+proc loadDictionaryFile(path: string) =
+  ## Load a dictionary from `path`, then from the shared `languages/` directory
+  ## (cwd-relative, then beside the binary), whichever exists first.
+  var content = ""
+  var opened = false
+  for candidate in [path, "languages" / path, getAppDir() / "languages" / path]:
+    try:
+      content = readFile(candidate)
+      opened = true
+      break
+    except IOError:
+      discard
+  if not opened:
+    raise newException(PangError, "cannot open dictionary: " & path)
+  loadDictionaryString(content)
+
+proc isDictionaryFile(content, fileName: string): bool =
+  ## A mapping-include (`.dictionary`) vs a code file: recognized by extension,
+  ## or by a leading `# locale:` header.
+  if fileName.endsWith(".dictionary"):
+    return true
+  let lines = content.splitLines()
+  return lines.len > 0 and lines[0].strip().startsWith("# locale:")
+
+proc loadPrologueDictionaries(content: string) =
+  ## Load leading `! "*.dictionary"` mapping-include lines (skipping the optional
+  ## shebang and any leading `#` comment lines such as `# lang:`), so their
+  ## locales are registered before tokenization. The lines remain in the program
+  ## and are re-loaded idempotently by the `!` word at run time.
+  var lines = content.splitLines()
+  var i = 0
+  while i < lines.len:
+    let line = lines[i].strip()
+    if line.len == 0 or line[0] == '#':
+      i += 1                     # skip blank/comment lines (shebang, `# lang:`)
+      continue
+    if line[0] != '!':
+      break
+    let q1 = line.find('"')
+    if q1 < 0:
+      break
+    let q2 = line.find('"', q1 + 1)
+    if q2 <= q1:
+      break
+    let fname = line[q1 + 1 ..< q2]
+    if not fname.endsWith(".dictionary"):
+      break
+    loadDictionaryFile(fname)
+    i += 1
+
+proc normalizeLocaleCode(code: string): string =
+  ## Map legacy/verbose locale names to their canonical short code.
+  case code
+  of "italian": "it"
+  of "english", "en": ""
+  else: code
+
+proc detectLocaleCode(content, fileName: string): string =
+  ## Determine a locale code from a source file's header/shebang/extension, or
+  ## "" to inherit the caller's locale (English at top level). Precedence:
+  ## `# lang:` header > `pangea-<code>` shebang > `.parole` extension.
+  let lines = content.splitLines()
+  var shebangCode = ""
+  var i = 0
+  if lines.len > 0 and lines[0].startsWith("#!"):
+    let s = lines[0]
+    if s.contains("pangea-"):
+      let suffix = s[s.find("pangea-") + "pangea-".len .. ^1].strip()
+      shebangCode = normalizeLocaleCode(suffix)
+    i = 1
+  if i < lines.len:
+    let line = lines[i].strip()
+    if line.startsWith("# lang:"):
+      let code = line["# lang:".len .. ^1].strip()
+      if code.len > 0:
+        return normalizeLocaleCode(code)
+  if shebangCode.len > 0:
+    return shebangCode
+  if fileName.endsWith(".parole"):
+    return "it"
+  return ""
+
+proc selectLocale(code: string) =
+  ## Activate a loaded locale, or fall back to English with a warning.
+  if code.len == 0:
+    activeLocale = newLocale()       # English (canonical) locale
+  elif locales.hasKey(code):
+    activeLocale = locales[code]
+  else:
+    echo "warning: unknown locale \"" & code & "\" (falling back to English)"
+    activeLocale = newLocale()
+
+proc surface(canonical: string): string =
+  ## Active-locale spelling of a canonical word/string, else the canonical form.
+  if activeLocale.code.len == 0:
+    return canonical
+  let d = canonicalDomain.getOrDefault(canonical, dcMeta)
+  if d in activeLocale.translated and d notin maskedDomains:
+    let s = activeLocale.surface.getOrDefault(canonical, "")
+    if s.len > 0:
+      return s
+  return canonical
+
+proc resolve(token: string): string =
+  ## Map a source token to its canonical id ("" if it is not a known keyword).
+  resolveTable.getOrDefault(token, "")
+
+proc registerKeyword(canonical: string, domain: Domain) =
+  ## Register a *structural* keyword (`do`/`end`/`exit`) for resolution, without
+  ## giving it a runtime word definition.
+  canonicalDomain[canonical] = domain
+  resolveTable[canonical] = canonical
+  for code, loc in locales:
+    if domain in loc.translated and domain notin maskedDomains:
+      let s = loc.surface.getOrDefault(canonical, "")
+      if s.len > 0:
+        resolveTable[s] = canonical
+
+proc registerWord(canonical: string, w: Word, domain: Domain) =
+  ## Register a built-in word under its canonical name and every loaded locale's
+  ## surface name, and record both directions in `resolveTable`.
+  canonicalDomain[canonical] = domain
+  wordDefinitions[canonical] = w
+  resolveTable[canonical] = canonical
+  for code, loc in locales:
+    if domain in loc.translated and domain notin maskedDomains:
+      let s = loc.surface.getOrDefault(canonical, "")
+      if s.len > 0:
+        wordDefinitions[s] = w
+        resolveTable[s] = canonical
 
 # ---- value constructors & helpers -----------------------------------------
 # Small tagged-union constructors and utilities used across the built-ins.
@@ -361,7 +487,7 @@ proc phraseLength(wordIndex: int): int =
   let word = words[wordIndex]
   if stringLiterals[wordIndex]:
     return 1
-  if word == tr("do"):
+  if resolve(word) == "do":
     # Scan forward, summing the length of each inner phrase, until the closing
     # `end` (or the buffer ends). This is nesting-aware *for free*: a nested
     # `do` phrase consumes its own `end` through the recursive call, so the
@@ -370,7 +496,7 @@ proc phraseLength(wordIndex: int): int =
     while true:
       if wordIndex + length >= words.len:
         return length + 1
-      if words[wordIndex + length] == tr("end"):
+      if resolve(words[wordIndex + length]) == "end":
         return length + 1
       length += phraseLength(wordIndex + length)
   var f: float
@@ -400,19 +526,29 @@ proc evaluateWord(wordIndex: int): Value =
   if parseNum(word, f):
     # A bare number token becomes a numeric value.
     return numV(f)
-  if word == tr("do"):
+  if resolve(word) == "do":
     # A block: evaluate every phrase inside in order, returning the value of
     # the *last* one (mirroring the original's `do ... end` semantics).
     var idx = wordIndex + 1
     var evaluated = nilV()
-    while idx < words.len and words[idx] != tr("end"):
+    while idx < words.len and resolve(words[idx]) != "end":
       evaluated = evaluateWord(idx)
       idx += phraseLength(idx) # skip past the phrase we just evaluated
     return evaluated
   if not wordDefinitions.hasKey(word):
+    when not defined(sdl):
+      # The word may be an SDL word used against the stdlib-only `pangea`
+      # binary (which has no SDL binding). Give a real suggestion instead of a
+      # cryptic "definition not found".
+      let canon = resolve(word)
+      if canon.len > 0 and canonicalDomain.getOrDefault(canon, dcMeta) == dcSdl:
+        echo "SDL word \"" & word & "\" needs the SDL build of pangea."
+        echo "  build: nimble sdl    (or: nim c -d:sdl src/pangea.nim -o:pangea_sdl)"
+        echo "  run:   ./pangea_sdl <your-file>"
+        quit(1)
     # Naive-but-friendly: report and continue with nil (faithful to the
     # original), but now with the source line number.
-    echo tr("word:") & word & tr(" definition not found") &
+    echo surface("word:") & " " & word & " " & surface("definition not found") &
       " (line " & $wordLines[wordIndex] & ")"
     return nilV()
   let wd = wordDefinitions[word]
@@ -512,10 +648,10 @@ proc conditionalFunction(args: seq[int]): Value =
   # single argument is the block; inside it, (test, result) pairs are walked
   # by phrase length until a test is truthy.
   var i = args[0] + 1                 # skip past the opening `do`
-  while i < words.len and words[i] != tr("end"):
+  while i < words.len and resolve(words[i]) != "end":
     let testLen = phraseLength(i)     # how long is the test phrase?
     let resultIndex = i + testLen     # where its result phrase starts
-    if resultIndex >= words.len or words[resultIndex] == tr("end"):
+    if resultIndex >= words.len or resolve(words[resultIndex]) == "end":
       break
     if truthy(evaluateWord(i)):       # first truthy test wins
       return evaluateWord(resultIndex)
@@ -756,9 +892,18 @@ proc argumentFunction(args: seq[int]): Value =
   return nilV()
 
 proc listWordDefinitionsFunction(args: seq[int]): Value =
-  # `?` -- dump every defined word and its arity (the built-in "help").
+  # `?` -- dump every defined word and its arity. Built-ins are shown once,
+  # under the active locale's surface name (deduped by canonical id); user
+  # defined words are shown as written.
+  var seen = initTable[string, bool]()
   for word, wd in wordDefinitions:
-    stdout.write word & "<" & $wd.arity & " "
+    let canonical = resolve(word)
+    if canonical.len > 0:
+      if not seen.hasKey(canonical):
+        seen[canonical] = true
+        stdout.write surface(canonical) & "<" & $wd.arity & " "
+    else:
+      stdout.write word & "<" & $wd.arity & " "
   stdout.write "\n"
   return nilV()
 
@@ -818,23 +963,22 @@ proc resolveWordsFileName(fileName: string): string =
 const
   # Unicode-aware syntax delimiters: the ASCII forms plus full-width / curly
   # aliases (＃ comments, “ ” and 「 」 strings) so non-Latin scripts feel native.
-  rnDQuote    = Rune(34)      # double quote
-  rnBackslash = Rune(92)      # backslash
-  rnHash      = Rune(35)      # hash (comment)
-  rnFullHash  = Rune(0xFF03)  # fullwidth hash (comment alias)
-  rnNewline   = Rune(10)      # newline
+  rnDQuote    = Rune(34)      # '"'
+  rnBackslash = Rune(92)      # '\'
+  rnHash      = Rune(35)      # '#'
+  rnFullHash  = Rune(0xFF03)  # '＃' fullwidth number sign (comment alias)
+  rnNewline   = Rune(10)      # '\n'
   rnN         = Rune(110)     # 'n'
   rnT         = Rune(116)     # 't'
-  rnLdquo     = Rune(0x201C)  # left double quotation mark
-  rnRdquo     = Rune(0x201D)  # right double quotation mark
-  rnCornerL   = Rune(0x300C)  # left corner bracket
-  rnCornerR   = Rune(0x300D)  # right corner bracket
+  rnLdquo     = Rune(0x201C)  # '“' left double quotation mark
+  rnRdquo     = Rune(0x201D)  # '”' right double quotation mark
+  rnCornerL   = Rune(0x300C)  # '「' left corner bracket
+  rnCornerR   = Rune(0x300D)  # '」' right corner bracket
 
 proc programWords(program: string) =
   # Tokenize `program` into the global `words`/`stringLiterals`/`wordLines`
-  # sequences. One rune scan handles: `#`/`＃` line comments, quoted string
-  # literals (including “…” and 「…」) with escapes, whitespace (incl. ideographic
-  # space), and the syntax sugar described below.
+  # sequences. One character scan handles: `#` line comments, quoted string
+  # literals with escapes, whitespace, and the syntax sugar described below.
   #
   # The helpers are `template`s (not nested `proc`s) so they inline directly
   # into this scope and share `token`/`quoted`/`line` -- mirroring how the
@@ -843,10 +987,10 @@ proc programWords(program: string) =
   var token = ""            # chars of the word currently being read
   var quoted = ""           # chars of the string literal currently being read
   var inString = false
+  var stringClose = rnDQuote # delimiter that closes the current string literal
   var escaping = false
   var inComment = false
   var line = 1              # 1-based source line, tracked for error messages
-  var stringClose = rnDQuote # delimiter that closes the current string literal
 
   template pushWord(w: string, isStr: bool) =
     # Append one token (and whether it is a string literal) to the globals.
@@ -862,18 +1006,18 @@ proc programWords(program: string) =
       let w = token
       token = ""
       if w.len > 1 and w[0] == '$':
-        pushWord(tr("get"), false)
+        pushWord(surface("get"), false)
         pushWord(w[1 .. ^1], true)      # "name" is a string literal
       elif w.len > 1 and w[0] == '@':
-        pushWord(tr("argument"), false)
+        pushWord(surface("argument"), false)
         pushWord(w[1 .. ^1], false)     # "n" stays a plain (number) token
       elif w.len > 1 and w[^1] == '=':
-        pushWord(tr("set"), false)
+        pushWord(surface("set"), false)
         pushWord(w[0 .. ^2], true)      # "name" is a string literal
       elif w == "{":
-        pushWord(tr("do"), false)
+        pushWord(surface("do"), false)
       elif w == "}":
-        pushWord(tr("end"), false)
+        pushWord(surface("end"), false)
       else:
         pushWord(w, false)
 
@@ -925,7 +1069,7 @@ proc executeProgram(program: string) =
   # so `evaluateWord` always has a single phrase to evaluate, then the result
   # is discarded. A `return` at top level is ignored; `break`/`continue` at
   # top level are errors.
-  let wrapped = tr("do") & " " & program & " " & tr("end")
+  let wrapped = surface("do") & " " & program & " " & surface("end")
   let start = words.len              # index of the first token we add
   programWords(wrapped)
   if words.len == start:             # nothing to do (empty/comment-only)
@@ -938,33 +1082,60 @@ proc executeProgram(program: string) =
     of skBreak: raise newException(PangError, "break outside loop")
     of skContinue: raise newException(PangError, "continue outside loop")
 
-proc executeWordsFile(fileName: string) =
-  # Load and run a `.words`/`.parole` file (used by the `!` word). Relative
-  # includes resolve against the including file's directory; as a fallback
-  # (for backwards compatibility) we also try the raw name from the cwd.
+proc registerBuiltins()
+
+proc executeWordsFile(fileName: string, topLevel = false, requestedCode = "") =
+  # Load and run a `.words`/`.parole` file (used by the `!` word), or load a
+  # `.dictionary` file as a mapping-include. Relative includes resolve against
+  # the including file's directory; as a fallback (for backwards compatibility)
+  # we also try the raw name from the cwd and the shared `languages/` directory.
   var resolved = resolveWordsFileName(fileName)
   var content = ""
   var opened = false
-  try:
-    content = readFile(resolved)
-    opened = true
-  except IOError:
-    if resolved != fileName:
-      try:
-        content = readFile(fileName)
-        resolved = fileName
-        opened = true
-      except IOError:
-        discard
+  var candidates: seq[string] = @[resolved]
+  if resolved != fileName:
+    candidates.add fileName
+  candidates.add "languages" / fileName
+  candidates.add getAppDir() / "languages" / fileName
+  for candidate in candidates:
+    try:
+      content = readFile(candidate)
+      resolved = candidate
+      opened = true
+      break
+    except IOError:
+      discard
   if not opened:
     raise newException(PangError, "cannot open words file: " & fileName)
+
+  # A dictionary include registers mappings; it is never executed as code.
+  if isDictionaryFile(content, resolved):
+    loadDictionaryString(content)
+    registerBuiltins()   # ensure the newly-loaded locale's builtin surfaces exist
+    return
+
+  # Load leading `! "*.dictionary"` includes before tokenizing, so the sugar
+  # rewrite and banner are localized from the first token.
+  loadPrologueDictionaries(content)
+  let code = if requestedCode.len > 0: requestedCode
+             else: detectLocaleCode(content, resolved)
+  let savedLocale = activeLocale
+  if code.len > 0:
+    selectLocale(code)
+
+  if topLevel:
+    registerBuiltins()
+    echo surface("pang version:") & " " & pangVersion
+    echo "? for help"
+
   # Push the file's directory so nested includes resolve relative to it, then
-  # always pop it (even if the program errors) via `finally`.
+  # always pop it and restore the caller's locale (even on error) via `finally`.
   fileDirStack.add pathDirname(resolved)
   try:
     executeProgram(content)
   finally:
     discard fileDirStack.pop()
+    activeLocale = savedLocale
 
 proc executeWordsFileFunction(args: seq[int]): Value =
   # `! "file.words"` -- the file-include word (not translated, like the
@@ -979,7 +1150,7 @@ proc readExecuteLoop() =
     var line: string
     if not stdin.readLine(line):
       break
-    if line == tr("exit"):
+    if resolve(line) == "exit":
       break
     executeProgram(line)
 
@@ -1102,116 +1273,128 @@ when defined(sdl):
     strV($SDL_GetError())
 
   proc registerSdlBuiltins() =
-    wordDefinitions[tr("sdl_init")] = Word(arity: 0, fn: sdlInitFunction)
-    wordDefinitions[tr("sdl_create_window")] = Word(arity: 3, fn: sdlCreateWindowFunction)
-    wordDefinitions[tr("sdl_create_renderer")] = Word(arity: 1, fn: sdlCreateRendererFunction)
-    wordDefinitions[tr("sdl_set_draw_color")] = Word(arity: 5, fn: sdlSetDrawColorFunction)
-    wordDefinitions[tr("sdl_render_clear")] = Word(arity: 1, fn: sdlRenderClearFunction)
-    wordDefinitions[tr("sdl_fill_rect")] = Word(arity: 5, fn: sdlFillRectFunction)
-    wordDefinitions[tr("sdl_present")] = Word(arity: 1, fn: sdlPresentFunction)
-    wordDefinitions[tr("sdl_set_window_title")] = Word(arity: 2, fn: sdlSetWindowTitleFunction)
-    wordDefinitions[tr("sdl_ticks")] = Word(arity: 0, fn: sdlTicksFunction)
-    wordDefinitions[tr("sdl_poll_event")] = Word(arity: 0, fn: sdlPollEventFunction)
-    wordDefinitions[tr("sdl_event_key")] = Word(arity: 0, fn: sdlEventKeyFunction)
-    wordDefinitions[tr("sdl_destroy_renderer")] = Word(arity: 1, fn: sdlDestroyRendererFunction)
-    wordDefinitions[tr("sdl_destroy_window")] = Word(arity: 1, fn: sdlDestroyWindowFunction)
-    wordDefinitions[tr("sdl_quit")] = Word(arity: 0, fn: sdlQuitFunction)
-    wordDefinitions[tr("sdl_error")] = Word(arity: 0, fn: sdlErrorFunction)
+    registerWord("sdl_init", Word(arity: 0, fn: sdlInitFunction), dcSdl)
+    registerWord("sdl_create_window", Word(arity: 3, fn: sdlCreateWindowFunction), dcSdl)
+    registerWord("sdl_create_renderer", Word(arity: 1, fn: sdlCreateRendererFunction), dcSdl)
+    registerWord("sdl_set_draw_color", Word(arity: 5, fn: sdlSetDrawColorFunction), dcSdl)
+    registerWord("sdl_render_clear", Word(arity: 1, fn: sdlRenderClearFunction), dcSdl)
+    registerWord("sdl_fill_rect", Word(arity: 5, fn: sdlFillRectFunction), dcSdl)
+    registerWord("sdl_present", Word(arity: 1, fn: sdlPresentFunction), dcSdl)
+    registerWord("sdl_set_window_title", Word(arity: 2, fn: sdlSetWindowTitleFunction), dcSdl)
+    registerWord("sdl_ticks", Word(arity: 0, fn: sdlTicksFunction), dcSdl)
+    registerWord("sdl_poll_event", Word(arity: 0, fn: sdlPollEventFunction), dcSdl)
+    registerWord("sdl_event_key", Word(arity: 0, fn: sdlEventKeyFunction), dcSdl)
+    registerWord("sdl_destroy_renderer", Word(arity: 1, fn: sdlDestroyRendererFunction), dcSdl)
+    registerWord("sdl_destroy_window", Word(arity: 1, fn: sdlDestroyWindowFunction), dcSdl)
+    registerWord("sdl_quit", Word(arity: 0, fn: sdlQuitFunction), dcSdl)
+    registerWord("sdl_error", Word(arity: 0, fn: sdlErrorFunction), dcSdl)
 
-    wordDefinitions[tr("sdl_init_video")] = constWord(float(SDL_INIT_VIDEO))
-    wordDefinitions[tr("sdl_event_quit")] = constWord(float(SDL_EVENT_QUIT))
-    wordDefinitions[tr("sdl_event_window_close")] = constWord(float(SDL_EVENT_WINDOW_CLOSE_REQUESTED))
-    wordDefinitions[tr("sdl_event_key_down")] = constWord(float(SDL_EVENT_KEY_DOWN))
+    registerWord("sdl_init_video", constWord(float(SDL_INIT_VIDEO)), dcSdl)
+    registerWord("sdl_event_quit", constWord(float(SDL_EVENT_QUIT)), dcSdl)
+    registerWord("sdl_event_window_close", constWord(float(SDL_EVENT_WINDOW_CLOSE_REQUESTED)), dcSdl)
+    registerWord("sdl_event_key_down", constWord(float(SDL_EVENT_KEY_DOWN)), dcSdl)
 
-    wordDefinitions[tr("sdl_key_escape")] = constWord(float(SDLK_ESCAPE))
-    wordDefinitions[tr("sdl_key_return")] = constWord(float(SDLK_RETURN))
-    wordDefinitions[tr("sdl_key_space")] = constWord(float(SDLK_SPACE))
-    wordDefinitions[tr("sdl_key_r")] = constWord(float(SDLK_R))
-    wordDefinitions[tr("sdl_key_x")] = constWord(float(SDLK_X))
-    wordDefinitions[tr("sdl_key_z")] = constWord(float(SDLK_Z))
-    wordDefinitions[tr("sdl_key_left")] = constWord(float(SDLK_LEFT))
-    wordDefinitions[tr("sdl_key_right")] = constWord(float(SDLK_RIGHT))
-    wordDefinitions[tr("sdl_key_down")] = constWord(float(SDLK_DOWN))
-    wordDefinitions[tr("sdl_key_up")] = constWord(float(SDLK_UP))
+    registerWord("sdl_key_escape", constWord(float(SDLK_ESCAPE)), dcSdl)
+    registerWord("sdl_key_return", constWord(float(SDLK_RETURN)), dcSdl)
+    registerWord("sdl_key_space", constWord(float(SDLK_SPACE)), dcSdl)
+    registerWord("sdl_key_r", constWord(float(SDLK_R)), dcSdl)
+    registerWord("sdl_key_x", constWord(float(SDLK_X)), dcSdl)
+    registerWord("sdl_key_z", constWord(float(SDLK_Z)), dcSdl)
+    registerWord("sdl_key_left", constWord(float(SDLK_LEFT)), dcSdl)
+    registerWord("sdl_key_right", constWord(float(SDLK_RIGHT)), dcSdl)
+    registerWord("sdl_key_down", constWord(float(SDLK_DOWN)), dcSdl)
+    registerWord("sdl_key_up", constWord(float(SDLK_UP)), dcSdl)
 
 proc registerBuiltins() =
-  # Install every built-in word into `wordDefinitions`. Names go through `tr`,
-  # so in Italian mode the same words are registered under their Italian
-  # names; `?`, `!` and `namespace` are registered literally (shared across
-  # both languages).
-  wordDefinitions[tr("nil")] = Word(arity: 0, fn: nilFunction)
-  wordDefinitions[tr("else")] = Word(arity: 0, fn: elseFunction)
-  wordDefinitions[tr("conditional")] = Word(arity: 1, fn: conditionalFunction)
-  wordDefinitions[tr("return")] = Word(arity: 1, fn: returnFunction)
-  wordDefinitions[tr("break")] = Word(arity: 1, fn: breakFunction)
-  wordDefinitions[tr("continue")] = Word(arity: 0, fn: continueFunction)
-  wordDefinitions[tr("set")] = Word(arity: 2, fn: setFunction)
-  wordDefinitions[tr("get")] = Word(arity: 1, fn: getFunction)
-  wordDefinitions[tr("variable_set")] = Word(arity: 3, fn: variableSetFunction)
-  wordDefinitions[tr("variable_get")] = Word(arity: 2, fn: variableGetFunction)
-  wordDefinitions["namespace"] = Word(arity: 0, fn: namespaceFunction)
-  wordDefinitions[tr("print")] = Word(arity: 1, fn: printFunction)
-  wordDefinitions[tr("read_text")] = Word(arity: 0, fn: readTextFunction)
-  wordDefinitions[tr("to_number")] = Word(arity: 1, fn: toNumberFunction)
-  wordDefinitions[tr("add")] = Word(arity: 2, fn: addFunction)
-  wordDefinitions[tr("subtract")] = Word(arity: 2, fn: subtractFunction)
-  wordDefinitions[tr("multiply")] = Word(arity: 2, fn: multiplyFunction)
-  wordDefinitions[tr("divide")] = Word(arity: 2, fn: divideFunction)
-  wordDefinitions[tr("concat")] = Word(arity: 2, fn: concatFunction)
-  wordDefinitions[tr("true")] = Word(arity: 0, fn: trueFunction)
-  wordDefinitions[tr("false")] = Word(arity: 0, fn: falseFunction)
-  wordDefinitions[tr("if")] = Word(arity: 3, fn: ifFunction)
-  wordDefinitions[tr("while")] = Word(arity: 2, fn: whileFunction)
-  wordDefinitions[tr("repeat")] = Word(arity: 2, fn: repeatFunction)
-  wordDefinitions[tr("not")] = Word(arity: 1, fn: notFunction)
-  wordDefinitions[tr("equal")] = Word(arity: 2, fn: equalFunction)
-  wordDefinitions[tr("modulus")] = Word(arity: 2, fn: modulusFunction)
-  wordDefinitions[tr("greater")] = Word(arity: 2, fn: greaterFunction)
-  wordDefinitions[tr("less")] = Word(arity: 2, fn: lessFunction)
-  wordDefinitions[tr("less_equal")] = Word(arity: 2, fn: lessEqualFunction)
-  wordDefinitions[tr("greater_equal")] = Word(arity: 2, fn: greaterEqualFunction)
-  wordDefinitions["?"] = Word(arity: 0, fn: listWordDefinitionsFunction)
-  wordDefinitions["!"] = Word(arity: 1, fn: executeWordsFileFunction)
-  wordDefinitions[tr("dont")] = Word(arity: 1, fn: dontFunction)
-  wordDefinitions[tr("pass")] = Word(arity: 0, fn: passFunction)
-  wordDefinitions[tr("define_word")] = Word(arity: 3, fn: defineWordFunction)
-  wordDefinitions[tr("argument")] = Word(arity: 1, fn: argumentFunction)
-  wordDefinitions[tr("command_prompt")] = Word(arity: 0, fn: commandPromptFunction)
-  wordDefinitions[tr("increment")] = Word(arity: 1, fn: incrementFunction)
-  wordDefinitions[tr("list")] = Word(arity: 0, fn: listFunction)
-  wordDefinitions[tr("push")] = Word(arity: 2, fn: pushFunction)
-  wordDefinitions[tr("pop")] = Word(arity: 1, fn: popFunction)
-  wordDefinitions[tr("len")] = Word(arity: 1, fn: lenFunction)
-  wordDefinitions[tr("get_at")] = Word(arity: 2, fn: getAtFunction)
-  wordDefinitions[tr("set_at")] = Word(arity: 3, fn: setAtFunction)
-  wordDefinitions[tr("insert")] = Word(arity: 3, fn: insertFunction)
-  wordDefinitions[tr("random")] = Word(arity: 1, fn: randomFunction)
+  # Install every built-in word under its canonical (English) name and every
+  # loaded locale's surface name. `do`/`end`/`exit` are structural (no runtime
+  # definition); `?`, `!` and `namespace` are shared across languages.
+  registerKeyword("do", dcCore)
+  registerKeyword("end", dcCore)
+  registerKeyword("exit", dcCore)
+  registerWord("nil", Word(arity: 0, fn: nilFunction), dcCore)
+  registerWord("else", Word(arity: 0, fn: elseFunction), dcCore)
+  registerWord("conditional", Word(arity: 1, fn: conditionalFunction), dcCore)
+  registerWord("return", Word(arity: 1, fn: returnFunction), dcCore)
+  registerWord("break", Word(arity: 1, fn: breakFunction), dcCore)
+  registerWord("continue", Word(arity: 0, fn: continueFunction), dcCore)
+  registerWord("set", Word(arity: 2, fn: setFunction), dcCore)
+  registerWord("get", Word(arity: 1, fn: getFunction), dcCore)
+  registerWord("variable_set", Word(arity: 3, fn: variableSetFunction), dcCore)
+  registerWord("variable_get", Word(arity: 2, fn: variableGetFunction), dcCore)
+  registerWord("namespace", Word(arity: 0, fn: namespaceFunction), dcMeta)
+  registerWord("print", Word(arity: 1, fn: printFunction), dcCore)
+  registerWord("read_text", Word(arity: 0, fn: readTextFunction), dcCore)
+  registerWord("to_number", Word(arity: 1, fn: toNumberFunction), dcString)
+  registerWord("add", Word(arity: 2, fn: addFunction), dcArithmetic)
+  registerWord("subtract", Word(arity: 2, fn: subtractFunction), dcArithmetic)
+  registerWord("multiply", Word(arity: 2, fn: multiplyFunction), dcArithmetic)
+  registerWord("divide", Word(arity: 2, fn: divideFunction), dcArithmetic)
+  registerWord("concat", Word(arity: 2, fn: concatFunction), dcString)
+  registerWord("true", Word(arity: 0, fn: trueFunction), dcCore)
+  registerWord("false", Word(arity: 0, fn: falseFunction), dcCore)
+  registerWord("if", Word(arity: 3, fn: ifFunction), dcCore)
+  registerWord("while", Word(arity: 2, fn: whileFunction), dcCore)
+  registerWord("repeat", Word(arity: 2, fn: repeatFunction), dcCore)
+  registerWord("not", Word(arity: 1, fn: notFunction), dcCore)
+  registerWord("equal", Word(arity: 2, fn: equalFunction), dcComparison)
+  registerWord("modulus", Word(arity: 2, fn: modulusFunction), dcArithmetic)
+  registerWord("greater", Word(arity: 2, fn: greaterFunction), dcComparison)
+  registerWord("less", Word(arity: 2, fn: lessFunction), dcComparison)
+  registerWord("less_equal", Word(arity: 2, fn: lessEqualFunction), dcComparison)
+  registerWord("greater_equal", Word(arity: 2, fn: greaterEqualFunction), dcComparison)
+  registerWord("?", Word(arity: 0, fn: listWordDefinitionsFunction), dcMeta)
+  registerWord("!", Word(arity: 1, fn: executeWordsFileFunction), dcMeta)
+  registerWord("dont", Word(arity: 1, fn: dontFunction), dcCore)
+  registerWord("pass", Word(arity: 0, fn: passFunction), dcCore)
+  registerWord("define_word", Word(arity: 3, fn: defineWordFunction), dcMeta)
+  registerWord("argument", Word(arity: 1, fn: argumentFunction), dcCore)
+  registerWord("command_prompt", Word(arity: 0, fn: commandPromptFunction), dcMeta)
+  registerWord("increment", Word(arity: 1, fn: incrementFunction), dcCore)
+  registerWord("list", Word(arity: 0, fn: listFunction), dcList)
+  registerWord("push", Word(arity: 2, fn: pushFunction), dcList)
+  registerWord("pop", Word(arity: 1, fn: popFunction), dcList)
+  registerWord("len", Word(arity: 1, fn: lenFunction), dcList)
+  registerWord("get_at", Word(arity: 2, fn: getAtFunction), dcList)
+  registerWord("set_at", Word(arity: 3, fn: setAtFunction), dcList)
+  registerWord("insert", Word(arity: 3, fn: insertFunction), dcList)
+  registerWord("random", Word(arity: 1, fn: randomFunction), dcList)
   when defined(sdl):
     registerSdlBuiltins()
 
 proc main() =
-  # Entry point. Parse the optional leading "italian" argument, install the
-  # built-ins, then either run a file, or read stdin (`-`), or start the REPL.
+  # Entry point. Parse flags, then run a file (loading its prologue dictionaries
+  # and selecting its locale first), read stdin (`-`), or start the REPL.
   var params = commandLineParams()
-  if params.len > 0 and params[0] == "italian":
-    language = "italian"
-    params.delete(0)
-  # Running a `.parole` file automatically switches to Italian mode, so
-  # `./pangea italian file.parole` and `./pangea file.parole` are equivalent.
-  if params.len > 0 and params[0] != "-" and params[0].endsWith(".parole"):
-    language = "italian"
-  randomize()               # seed the RNG used by the `random` word
-  registerBuiltins()
-  echo tr("pang version: ") & pangVersion
-  echo "? for help"
-  if params.len > 0:
-    if params[0] == "-":
-      readExecuteLoop()
+  var requestedCode = ""
+  # Parse leading flags in any order: `--no-translate=X,Y` masks components so
+  # they keep their canonical (English) names, and `--lang X` / `-L X` / legacy
+  # `italian` selects a locale (file header/shebang/extension detection is the
+  # default when none is given).
+  while params.len > 0:
+    if params[0].startsWith("--no-translate="):
+      maskedDomains = parseDomainList(params[0]["--no-translate=".len .. ^1])
+      params.delete(0)
+    elif params.len >= 2 and (params[0] == "--lang" or params[0] == "-L"):
+      requestedCode = normalizeLocaleCode(params[1])
+      params.delete(0)
+      params.delete(0)
+    elif params[0] == "italian":
+      requestedCode = "it"
+      params.delete(0)
     else:
-      executeWordsFile(params[0])
-      if params.len > 1 and params[1] == "-":
-        readExecuteLoop()          # run the file, then drop into the REPL
+      break
+  randomize()               # seed the RNG used by the `random` word
+  if params.len > 0 and params[0] != "-":
+    executeWordsFile(params[0], topLevel = true, requestedCode = requestedCode)
+    if params.len > 1 and params[1] == "-":
+      readExecuteLoop()          # run the file, then drop into the REPL
   else:
+    if requestedCode.len > 0:
+      selectLocale(requestedCode)
+    registerBuiltins()
+    echo surface("pang version:") & " " & pangVersion
+    echo "? for help"
     readExecuteLoop()
   echo "bye"
 

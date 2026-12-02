@@ -1,3 +1,4 @@
+! "it.dictionary"
 # serpente.parole — il classico Serpente tramite le parole SDL di pangea.
 # Una fedele traduzione di sdl3_snake.nim (arkenidar/nim_sdl) in parole pangea.
 #
