@@ -47,3 +47,7 @@ done
 echo "=== it/italiano.parole (Italian) ==="
 "$PANGEA" it/italiano.parole
 echo ""
+
+echo "=== zh/hello.words (Chinese) ==="
+"$PANGEA" zh/hello.words
+echo ""

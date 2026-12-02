@@ -2,7 +2,7 @@
 #
 #   make build            compile src/pangea.nim -> ./pangea
 #   make lessons          run every lesson (stages 1–9)
-#   make test             run all English + Italian tests
+#   make test             run all English + Italian + Chinese tests
 #   make sdl3-win         cross-compile SDL3 for Windows (one-time, sudo)
 #   make sdl-win          cross-compile pangea_sdl.exe for Windows
 #   make termux           build natively in Termux (Android)
@@ -21,6 +21,7 @@ lessons: build
 test: build
 	bash bin/bash/test-nim-english.bash
 	bash bin/bash/test-nim-italian.bash
+	bash bin/bash/test-nim-zh.bash
 
 sdl3-win:
 	bash bin/bash/sdl3-windows.bash

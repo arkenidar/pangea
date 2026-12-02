@@ -1,0 +1,99 @@
+# locale: zh
+# name: Chinese (Simplified)
+# translate: all
+
+[core]
+if = 如果
+while = 当
+set = 赋值
+get = 取值
+do = 执行
+end = 结束
+true = 真
+false = 假
+nil = 空
+return = 返回
+break = 中断
+continue = 继续
+else = 否则
+conditional = 条件
+repeat = 重复
+increment = 递增
+not = 非
+print = 打印
+read_text = 读文本
+variable_set = 变量赋值
+variable_get = 变量取值
+argument = 参数
+pass = 空过
+dont = 忽略
+exit = 退出
+
+[arithmetic]
+add = 加
+subtract = 减
+multiply = 乘
+divide = 除
+modulus = 取余
+
+[comparison]
+equal = 相等
+greater = 大于
+less = 小于
+less_equal = 小于等于
+greater_equal = 大于等于
+
+[string]
+concat = 连接
+to_number = 转数字
+string = 字符串
+
+[list]
+list = 列表
+push = 追加
+pop = 弹出
+len = 长度
+get_at = 取下标
+set_at = 置下标
+insert = 插入
+random = 随机
+
+[error]
+pang version: = pang 版本:
+word: = 词:
+definition not found = 定义未找到
+
+[sdl]
+sdl_init = 初始化
+sdl_create_window = 创建窗口
+sdl_create_renderer = 创建渲染器
+sdl_set_draw_color = 设置绘制颜色
+sdl_render_clear = 清除渲染
+sdl_fill_rect = 填充矩形
+sdl_present = 呈现
+sdl_set_window_title = 设置窗口标题
+sdl_ticks = 毫秒
+sdl_poll_event = 轮询事件
+sdl_event_key = 事件按键
+sdl_destroy_renderer = 销毁渲染器
+sdl_destroy_window = 销毁窗口
+sdl_quit = 退出SDL
+sdl_error = SDL错误
+sdl_init_video = 视频初始化
+sdl_event_quit = 退出事件
+sdl_event_window_close = 窗口关闭事件
+sdl_event_key_down = 按键按下事件
+sdl_key_escape = 退出键
+sdl_key_return = 回车键
+sdl_key_space = 空格键
+sdl_key_r = R键
+sdl_key_x = X键
+sdl_key_z = Z键
+sdl_key_left = 左键
+sdl_key_right = 右键
+sdl_key_down = 下键
+sdl_key_up = 上键
+
+[meta]
+define_word = 定义词
+command_prompt = 命令提示

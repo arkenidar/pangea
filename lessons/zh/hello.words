@@ -1,0 +1,8 @@
+# lang: zh
+! "zh.dictionary"
+# 中文课程示例 — 运行: ./pangea lessons/zh/hello.words
+打印 “你好，世界！”        # print
+打印 加 1 2               # add -> 3
+定义词 “平方” 1 { 乘 参数 1 参数 1 }
+打印 平方 5               # 25
+如果 相等 1 1 { 打印 “相等” } 空过
