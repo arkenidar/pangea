@@ -19,19 +19,19 @@ fi
 # the automatic run because it reads from stdin; run it manually with piped
 # input (see the file's header) if you want to exercise read_text.
 LESSONS=(
-    stage1/hello.words
-    stage1/literals.words
-    stage2/arithmetic.words
-    stage3/variables.words
-    stage4/conditionals.words
-    stage4/loops.words
-    stage5/functions.words
-    stage5/recursion.words
-    stage6/strings.words
-    stage8/includes.words
-    stage8/help.words
-    stage9/fizzbuzz.words
-    stage9/prime.words
+    en/stage1/hello.words
+    en/stage1/literals.words
+    en/stage2/arithmetic.words
+    en/stage3/variables.words
+    en/stage4/conditionals.words
+    en/stage4/loops.words
+    en/stage5/functions.words
+    en/stage5/recursion.words
+    en/stage6/strings.words
+    en/stage8/includes.words
+    en/stage8/help.words
+    en/stage9/fizzbuzz.words
+    en/stage9/prime.words
 )
 
 # cd into the lessons directory so relative file includes (e.g. ! "lib/...")
@@ -44,6 +44,6 @@ for lesson in "${LESSONS[@]}"; do
     echo ""
 done
 
-echo "=== stage7/italiano.parole (Italian) ==="
-"$PANGEA" italian stage7/italiano.parole
+echo "=== it/italiano.parole (Italian) ==="
+"$PANGEA" it/italiano.parole
 echo ""
