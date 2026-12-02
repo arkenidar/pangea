@@ -28,7 +28,7 @@ import std/[os, tables, strutils, math, random, unicode]
 # ---- optional SDL3 binding (compiled only with `-d:sdl`) --------------------
 # Built with `nim c -d:sdl src/pangea.nim`, SDL3 is linked and a set of
 # graphics/input "words" becomes available so `.words` programs can open a
-# window and draw (see games/*.words, ported from arkenidar/nim_sdl). Without
+# window and draw (see programs/*.words, ported from arkenidar/nim_sdl). Without
 # `-d:sdl` this whole block vanishes and the build stays stdlib-only.
 when defined(sdl):
   const

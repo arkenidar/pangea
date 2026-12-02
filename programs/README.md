@@ -1,4 +1,4 @@
-# Games (SDL3)
+# Programs (SDL3)
 
 Example `.words` programs that use the **optional SDL3 binding** of Pangea.
 They are ports of the raw-FFI SDL3 games in
@@ -9,9 +9,9 @@ set of generic SDL primitives.
 
 | File           | What it is                                                        |
 |----------------|-------------------------------------------------------------------|
-| `grid.words` / `griglia.parole`    | Checkerboard — the "hello world" of the SDL binding. |
-| `snake.words` / `serpente.parole`  | Classic Snake (wrap-around, food, score in the window title). |
-| `tetris.words` / `tetris.parole`   | Classic Tetris (7 pieces, 7-bag, rotation + wall kicks, ghost piece, line clear + scoring). |
+| `en/grid.words` / `it/griglia.parole` / `zh/grid.words`    | Checkerboard — the "hello world" of the SDL binding. |
+| `en/snake.words` / `it/serpente.parole` / `zh/snake.words` | Classic Snake (wrap-around, food, score in the window title). |
+| `en/tetris.words` / `it/tetris.parole` / `zh/tetris.words` | Classic Tetris (7 pieces, 7-bag, rotation + wall kicks, ghost piece, line clear + scoring). |
 
 ## Build
 
@@ -30,28 +30,31 @@ behind `-d:sdl`, so a plain build has no SDL dependency.
 ## Run
 
 ```sh
-./pangea_sdl games/grid.words
-./pangea_sdl games/snake.words
-./pangea_sdl games/tetris.words
+./pangea_sdl programs/en/grid.words
+./pangea_sdl programs/en/snake.words
+./pangea_sdl programs/en/tetris.words
 ```
 
-## Italian versions
+## Localized versions
 
-The games are bilingual. Italian translations live alongside the English
-originals; the `.parole` extension selects Italian automatically (no flag
-needed):
+The programs are localized. Italian and Chinese versions live alongside the
+English originals; the `.parole` extension selects Italian, and a `# lang: zh`
+header + `! "zh.dictionary"` selects Chinese:
 
 ```sh
-./pangea_sdl games/griglia.parole
-./pangea_sdl games/serpente.parole
-./pangea_sdl games/tetris.parole
+./pangea_sdl programs/it/griglia.parole
+./pangea_sdl programs/it/serpente.parole
+./pangea_sdl programs/it/tetris.parole
+./pangea_sdl programs/zh/grid.words
+./pangea_sdl programs/zh/snake.words
+./pangea_sdl programs/zh/tetris.words
 ```
 
-In Italian mode every keyword, helper word, variable name, SDL word and string
-literal is translated — including the SDL binding itself, which is registered
-through the same `tr()` table as the rest of the language (e.g. `sdl_init` →
-`sdl_avvia`, `sdl_create_window` → `sdl_crea_finestra`, `sdl_key_left` →
-`sdl_tasto_sinistra`).
+In a localized program every keyword, helper word, variable name, SDL word and
+string literal is translated — including the SDL binding itself, which is
+localized through the same dictionaries as the rest of the language (e.g.
+`sdl_init` → `sdl_avvia` / `初始化`, `sdl_create_window` → `sdl_crea_finestra` /
+`创建窗口`, `sdl_key_left` → `sdl_tasto_sinistra` / `左键`).
 
 ## Controls
 
@@ -68,7 +71,7 @@ auto-posts an `SDL_EVENT_QUIT` after about a second, which the games handle and
 exit on:
 
 ```sh
-SDL_VIDEODRIVER=dummy timeout 3 ./pangea_sdl games/grid.words
+SDL_VIDEODRIVER=dummy timeout 3 ./pangea_sdl programs/en/grid.words
 ```
 
 `timeout` bounds the run (the dummy driver's teardown can spin, so a non-zero
@@ -117,13 +120,13 @@ imported DLLs are Windows system DLLs — no `SDL3.dll` is needed beside the
 
 Drop a `.words` or `.parole` file onto `pangea_sdl.exe`. Windows launches the
 exe with the file's path as its argument and pangea runs it — `.parole` files
-automatically switch to Italian mode.
+select Italian, and a `# lang:` header selects any other language.
 
 ### 4. Test with Wine
 
 ```sh
-SDL_VIDEODRIVER=dummy wine pangea_sdl.exe games/grid.words       # English
-SDL_VIDEODRIVER=dummy wine pangea_sdl.exe games/serpente.parole  # Italian
+SDL_VIDEODRIVER=dummy wine pangea_sdl.exe programs/en/grid.words       # English
+SDL_VIDEODRIVER=dummy wine pangea_sdl.exe programs/it/serpente.parole  # Italian
 ```
 
 For debugging, build the console variant (`bash bin/bash/build-windows.bash
@@ -165,11 +168,11 @@ Or use the convenience script: `bash bin/bash/build-windows-native.bash` (pass
 
 ### Test (headless)
 
-`games/smoke.words` opens a window, creates a renderer, draws and presents one
+`programs/en/smoke.words` opens a window, creates a renderer, draws and presents one
 frame, then tears down and quits — no display, game loop or `timeout` needed:
 
 ```sh
-SDL_VIDEODRIVER=dummy ./pangea_sdl_console.exe games/smoke.words
+SDL_VIDEODRIVER=dummy ./pangea_sdl_console.exe programs/en/smoke.words
 # -> true 0 1   (sdl_init, window handle, renderer handle)  ...then exits 0
 ```
 
@@ -203,8 +206,8 @@ This builds SDL3 from source into `$PREFIX`, then builds `./pangea` (stdlib) and
 ### Run
 
 ```sh
-SDL_VIDEODRIVER=dummy ./pangea_sdl games/grid.words      # headless
-SDL_VIDEODRIVER=dummy ./pangea_sdl games/serpente.parole # Italian
+SDL_VIDEODRIVER=dummy ./pangea_sdl programs/en/grid.words      # headless
+SDL_VIDEODRIVER=dummy ./pangea_sdl programs/it/serpente.parole # Italian
 ```
 
 Install [Termux:X11](https://github.com/termux/termux-x11) for a real window

@@ -5,7 +5,7 @@
 #           Game over on self-collision; Space/Enter/R restarts, Esc quits.
 #
 # Build:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
-# Run:    ./pangea_sdl games/snake.words
+# Run:    ./pangea_sdl programs/en/snake.words
 
 # ---- pure helpers (list-backed geometry) ------------------------------------
 

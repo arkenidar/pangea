@@ -43,4 +43,4 @@ nimble build
 nim c -d:sdl -d:sdlDyn -o:pangea_sdl src/pangea.nim
 
 echo "==> built ./pangea and ./pangea_sdl"
-echo "==> headless test: SDL_VIDEODRIVER=dummy ./pangea_sdl games/grid.words"
+echo "==> headless test: SDL_VIDEODRIVER=dummy ./pangea_sdl programs/en/grid.words"

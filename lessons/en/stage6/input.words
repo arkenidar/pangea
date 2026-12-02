@@ -2,9 +2,9 @@
 
 # Stage 6 — Input and conversion
 #
-# Run with: ./pangea lessons/stage6/input.words
+# Run with: ./pangea lessons/en/stage6/input.words
 # Try it with input piped in:
-#   echo '42' | ./pangea lessons/stage6/input.words
+#   echo '42' | ./pangea lessons/en/stage6/input.words
 
 # --- to_number --------------------------------------------------------------
 # `to_number` (arity 1) parses a string to a number, returning nil if the

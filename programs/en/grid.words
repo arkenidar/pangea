@@ -3,7 +3,7 @@
 # checkerboard, and closes on Esc or the window close (X) button.
 #
 # Build:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
-# Run:    ./pangea_sdl games/grid.words
+# Run:    ./pangea_sdl programs/en/grid.words
 
 sdl_init
 win= sdl_create_window "Pangea checkerboard" 800 600

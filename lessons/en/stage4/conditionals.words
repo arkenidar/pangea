@@ -2,7 +2,7 @@
 
 # Stage 4 — Control flow: conditionals
 #
-# Run with: ./pangea lessons/stage4/conditionals.words
+# Run with: ./pangea lessons/en/stage4/conditionals.words
 
 # --- if ---------------------------------------------------------------------
 # `if <cond> <then> <else>` (arity 3) evaluates ONLY the branch that is taken.

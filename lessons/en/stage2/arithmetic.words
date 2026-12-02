@@ -2,7 +2,7 @@
 
 # Stage 2 — Polish (prefix) notation and arithmetic
 #
-# Run with: ./pangea lessons/stage2/arithmetic.words
+# Run with: ./pangea lessons/en/stage2/arithmetic.words
 #
 # Pangea uses Polish notation: the operator comes BEFORE its operands, like a
 # function call. "add 1 2" means "1 + 2".

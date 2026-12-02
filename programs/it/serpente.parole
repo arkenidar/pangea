@@ -7,7 +7,7 @@
 #          Esc esce.
 #
 # Compila:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
-# Esegui:   ./pangea_sdl games/serpente.parole
+# Esegui:   ./pangea_sdl programs/it/serpente.parole
 
 # ---- aiuti puri (geometria con liste) ---------------------------------------
 

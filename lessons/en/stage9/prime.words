@@ -2,7 +2,7 @@
 
 # Stage 9 — A complete program: primality test
 #
-# Run with: ./pangea lessons/stage9/prime.words
+# Run with: ./pangea lessons/en/stage9/prime.words
 #
 # Uses early `return`, a helper word, and trial division up to sqrt(n).
 

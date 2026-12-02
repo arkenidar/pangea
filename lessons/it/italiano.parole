@@ -1,13 +1,13 @@
 #!/usr/bin/env pangea-italian
 ! "it.dictionary"
 
-# Stage 7 — Bilingual mode (Italian)
+# Locale — Italian
 #
-# Run with: ./pangea italian lessons/stage7/italiano.parole
+# Run with: ./pangea lessons/it/italiano.parole
 #
-# Pangea is table-driven bilingual. Passing `italian` as the first argument
-# switches every keyword to its Italian twin via a single translation table.
-# The syntax sugar ($name, name=, @n, { }) works identically in both languages.
+# The `.parole` extension selects Italian, and the leading `! "it.dictionary"`
+# mapping-include pulls in the Italian spellings of every word.
+# The syntax sugar ($name, name=, @n, { }) works identically in every language.
 
 stampa " Ciao, mondo! "          # print " Ciao, mondo! "
 

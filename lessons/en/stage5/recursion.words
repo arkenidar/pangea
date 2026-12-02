@@ -2,7 +2,7 @@
 
 # Stage 5 — Recursion (the language's signature example)
 #
-# Run with: ./pangea lessons/stage5/recursion.words
+# Run with: ./pangea lessons/en/stage5/recursion.words
 
 # A word can call itself because it is registered in the word table BEFORE its
 # body ever runs. Here is factorial in Polish notation:

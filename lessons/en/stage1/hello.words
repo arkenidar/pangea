@@ -3,7 +3,7 @@
 # Stage 1 — First contact: Hello, Pangea!
 #
 # Run this file with (from the repo root):
-#   ./pangea lessons/stage1/hello.words
+#   ./pangea lessons/en/stage1/hello.words
 #
 # Every Pangea program is a flat list of "words". A word is either a value (a
 # number or a quoted string) or a command that consumes the words that follow

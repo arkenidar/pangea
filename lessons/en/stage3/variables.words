@@ -2,7 +2,7 @@
 
 # Stage 3 — Variables and scoping
 #
-# Run with: ./pangea lessons/stage3/variables.words
+# Run with: ./pangea lessons/en/stage3/variables.words
 
 # --- The explicit forms: set / get -----------------------------------------
 # `set "name" <value>` (arity 2) writes a variable; `get "name"` (arity 1)

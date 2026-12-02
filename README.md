@@ -11,8 +11,9 @@ Lua), keeping its most beautiful traits and adding a few tasteful ones.
 ```sh
 nimble build                              # compiles src/pangea.nim → ./pangea
 echo 'print add 5 6' | ./pangea           # → 11
-./pangea tests/words/factorial.words      # run a program file
-./pangea italian tests/parole/fattoriale.parole   # Italian mode
+./pangea tests/en/factorial.words         # run a program file (English)
+./pangea tests/it/fattoriale.parole       # Italian (extension selects it)
+./pangea tests/zh/hello.words             # Chinese
 ```
 
 ## Hello world
@@ -41,29 +42,24 @@ to teach Nim. Each file is self-contained and runnable.
 
 ```
 lessons/
-  stage1/   First contact        (hello, literals, truthiness)
-  stage2/   Polish notation      (arithmetic words, nesting)
-  stage3/   Variables & scoping  (set/get, $name, name=, increment, namespace)
-  stage4/   Control flow         (if/conditional, while/repeat, break/continue)
-  stage5/   Defining words       (define_word, @n, return, recursion)
-  stage6/   Strings & input      (escapes, concat, to_number, read_text)
-  stage7/   Bilingual            (Italian keywords, .parole)
-  stage8/   Files & REPL         (! includes, ? help)
-  stage9/   Full programs        (FizzBuzz, primality test)
+  en/stage1..9/  English curriculum (first contact → full programs)
+  it/            Italian lesson
+  zh/            Chinese lesson
 ```
 
 Run any lesson from the repo root (after `nimble build`):
 
 ```sh
-./pangea lessons/stage1/hello.words
-./pangea italian lessons/stage7/italiano.parole   # Italian mode
+./pangea lessons/en/stage1/hello.words
+./pangea lessons/it/italiano.parole      # Italian (extension selects it)
+./pangea lessons/zh/hello.words          # Chinese
 ```
 
 Run all lessons — and all tests — with one command:
 
 ```sh
 bash bin/bash/run-lessons.bash   # or: make lessons
-make test                        # all English + Italian tests
+make test                        # all English + Italian + Chinese tests
 ```
 
 See [`lessons/README.md`](lessons/README.md) for a progressive written reference
@@ -72,36 +68,37 @@ reference.
 
 ### Progress checklist
 
-#### Stage 1 — First contact (`lessons/stage1/`)
+#### Stage 1 — First contact (`lessons/en/stage1/`)
 - [x] `hello.words` — `print`, comments, the `#!` shebang, whole-number rendering
 - [x] `literals.words` — nil/boolean/number/string values, truthiness, `not`
 
-#### Stage 2 — Polish notation (`lessons/stage2/`)
+#### Stage 2 — Polish notation (`lessons/en/stage2/`)
 - [x] `arithmetic.words` — `add`/`subtract`/`multiply`/`divide`/`modulus`, nested prefix expressions, negatives
 
-#### Stage 3 — Variables & scoping (`lessons/stage3/`)
+#### Stage 3 — Variables & scoping (`lessons/en/stage3/`)
 - [x] `variables.words` — `set`/`get`/`increment`, `$name`/`name=` sugar, per-call frames
 
-#### Stage 4 — Control flow (`lessons/stage4/`)
+#### Stage 4 — Control flow (`lessons/en/stage4/`)
 - [x] `conditionals.words` — `if`, comparisons, `conditional` (multi-way)
 - [x] `loops.words` — `while`, `repeat`, `break`/`continue`/`return`
 
-#### Stage 5 — Defining words (`lessons/stage5/`)
+#### Stage 5 — Defining words (`lessons/en/stage5/`)
 - [x] `functions.words` — `define_word`, `@n`/`argument`, `return`, multi-arg words
 - [x] `recursion.words` — self-recursion: factorial and Fibonacci
 
-#### Stage 6 — Strings & input (`lessons/stage6/`)
+#### Stage 6 — Strings & input (`lessons/en/stage6/`)
 - [x] `strings.words` — escapes, `concat`
 - [x] `input.words` — `to_number`, `read_text`
 
-#### Stage 7 — Bilingual (`lessons/stage7/`)
-- [x] `italiano.parole` — Italian keywords, sugar in Italian
+#### Locales (`lessons/it/`, `lessons/zh/`)
+- [x] `it/italiano.parole` — Italian keywords, sugar in Italian
+- [x] `zh/hello.words` — Chinese keywords, full-width strings
 
-#### Stage 8 — Files & REPL (`lessons/stage8/`)
+#### Stage 8 — Files & REPL (`lessons/en/stage8/`)
 - [x] `includes.words` (+ `lib/square.words`) — `!` file includes
 - [x] `help.words` — `?` vocabulary listing
 
-#### Stage 9 — Full programs (`lessons/stage9/`)
+#### Stage 9 — Full programs (`lessons/en/stage9/`)
 - [x] `fizzbuzz.words` — helper word + loop + `conditional`
 - [x] `prime.words` — trial division with early `return`
 
@@ -112,7 +109,8 @@ All stages (1–9) are complete. 🎉
 - A **single self-explicative file** (`src/pangea.nim`, stdlib only).
 - The **`phraseLength` + `evaluateWord`** recursive evaluator — no parser and
   no AST; adding a feature means adding a `wordDefinitions` entry.
-- **Bilingual** (English / Italian) via a table-driven `tr()`.
+- **Multi-locale** (English canonical + Italian + Chinese) via runtime
+  mapping-include dictionaries (`.dictionary`).
 - Polish notation, `$name` / `name=` / `@i` / `{ }` sugar, quoted strings with
   escapes, `#` comments, file includes (`!`), and a REPL.
 
@@ -131,22 +129,24 @@ All stages (1–9) are complete. 🎉
 - **[MANUAL.md](MANUAL.md)** — the full manual.
 - **[lessons/](lessons/)** — progressive, commented learning path (stages 1–9).
 - `docs/` — the original HTML documentation.
-- `tests/` — runnable examples (`.words` English, `.parole` Italian).
-- [`games/`](games/) — graphical SDL3 games written in Pangea itself.
+- `tests/` — runnable examples, grouped by language (`tests/en`, `tests/it`, `tests/zh`).
+- `languages/` — locale dictionaries (`it.dictionary`, `zh.dictionary`, …).
+- [`programs/`](programs/) — graphical SDL3 programs written in Pangea itself.
 
-## Games (SDL3)
+## Programs (SDL3)
 
 With the optional SDL3 binding you can write graphical programs — and whole
-games — in Pangea itself. [`games/`](games/) ports the raw-FFI SDL3 examples
-from [arkenidar/nim_sdl](https://github.com/arkenidar/nim_sdl):
+games — in Pangea itself. [`programs/`](programs/) ports the raw-FFI SDL3
+examples from [arkenidar/nim_sdl](https://github.com/arkenidar/nim_sdl):
 
-- `games/grid.words` — checkerboard.
-- `games/snake.words` — classic Snake.
-- `games/tetris.words` — classic Tetris.
+- `programs/en/grid.words` — checkerboard.
+- `programs/en/snake.words` — classic Snake.
+- `programs/en/tetris.words` — classic Tetris.
+- `programs/it/`, `programs/zh/` — the same programs translated.
 
 ```sh
 nimble sdl                       # build with SDL3 (or: nim c -d:sdl src/pangea.nim)
-./pangea_sdl games/snake.words
+./pangea_sdl programs/en/snake.words
 ```
 
 ## Test
@@ -154,10 +154,11 @@ nimble sdl                       # build with SDL3 (or: nim c -d:sdl src/pangea.
 ```sh
 bash bin/bash/test-nim-english.bash
 bash bin/bash/test-nim-italian.bash
+bash bin/bash/test-nim-zh.bash
 ```
 
-All 16 canonical tests produce byte-for-byte identical output to the Lua
-reference.
+All canonical English/Italian tests produce byte-for-byte identical output to
+the Lua reference.
 
 ## License
 

@@ -3,7 +3,7 @@
 # smoke.words（中文版）— 最小无头 SDL3 冒烟测试。
 # 打开窗口、创建渲染器、绘制并呈现一帧，然后清理并退出。
 # 运行（无头）：
-#   SDL_VIDEODRIVER=dummy ./pangea_sdl games/zh/smoke.words
+#   SDL_VIDEODRIVER=dummy ./pangea_sdl programs/zh/smoke.words
 
 打印 初始化
 窗口= 创建窗口 “冒烟” 320 240

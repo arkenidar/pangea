@@ -1,4 +1,4 @@
-# Reusable words shared by lessons/stage8/includes.words.
+# Reusable words shared by lessons/en/stage8/includes.words.
 # This file is loaded via the `!` word, not run directly.
 
 # `square` — multiply a number by itself.

@@ -2,7 +2,7 @@
 
 # Stage 9 — A complete program: FizzBuzz
 #
-# Run with: ./pangea lessons/stage9/fizzbuzz.words
+# Run with: ./pangea lessons/en/stage9/fizzbuzz.words
 #
 # Prints 1..15, replacing multiples of 3 with "Fizz", of 5 with "Buzz", and of
 # both with "FizzBuzz". It combines everything from stages 1–5: a helper word,

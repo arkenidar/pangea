@@ -2,7 +2,7 @@
 
 # Stage 5 — Defining words (functions)
 #
-# Run with: ./pangea lessons/stage5/functions.words
+# Run with: ./pangea lessons/en/stage5/functions.words
 
 # --- define_word ------------------------------------------------------------
 # `define_word "name" <arity> <body>` (arity 3) adds a NEW word to the

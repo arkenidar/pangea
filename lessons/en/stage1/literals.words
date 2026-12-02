@@ -2,7 +2,7 @@
 
 # Stage 1 — Literals, values, and truthiness
 #
-# Run with: ./pangea lessons/stage1/literals.words
+# Run with: ./pangea lessons/en/stage1/literals.words
 
 # Pangea has five value kinds: nil, boolean, number, string, and table.
 # Numbers are a single float type; strings are the only quoted literal form.

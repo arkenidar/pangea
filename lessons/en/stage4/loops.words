@@ -2,7 +2,7 @@
 
 # Stage 4 — Control flow: loops
 #
-# Run with: ./pangea lessons/stage4/loops.words
+# Run with: ./pangea lessons/en/stage4/loops.words
 
 # --- while ------------------------------------------------------------------
 # `while <cond> <body>` (arity 2) re-tests its condition on every turn.

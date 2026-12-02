@@ -6,7 +6,7 @@
 #           R/Enter restart on game over, Escape quits.
 #
 # Build:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
-# Run:    ./pangea_sdl games/tetris.words
+# Run:    ./pangea_sdl programs/en/tetris.words
 
 # ---- pure helpers ------------------------------------------------------------
 

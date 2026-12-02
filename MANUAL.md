@@ -22,7 +22,7 @@ relative to the original Lua implementation.
 13. [File includes](#13-file-includes)
 14. [The REPL](#14-the-repl)
 15. [Errors and messages](#15-errors-and-messages)
-16. [Italian mode (bilingual)](#16-italian-mode-bilingual)
+16. [Locales](#16-locales)
 17. [The Nim port: adaptations from Lua](#17-the-nim-port-adaptations-from-lua)
 18. [Words added by the port](#18-words-added-by-the-port)
 19. [Testing](#19-testing)
@@ -65,10 +65,11 @@ nimble sdl                        # compiles src/pangea.nim into ./pangea_sdl
 Run programs in three ways:
 
 ```sh
-./pangea tests/words/factorial.words            # run a file
+./pangea tests/en/factorial.words               # run a file (English)
 echo 'print add 5 6' | ./pangea -               # run from stdin
 ./pangea                                        # interactive REPL
-./pangea italian tests/parole/fattoriale.parole # Italian mode
+./pangea tests/it/fattoriale.parole             # Italian (extension selects it)
+./pangea tests/zh/hello.words                   # Chinese
 ```
 
 Convenience wrappers exist under `bin/bash/`:
@@ -76,6 +77,7 @@ Convenience wrappers exist under `bin/bash/`:
 ```sh
 bash bin/bash/test-nim-english.bash   # run all English tests
 bash bin/bash/test-nim-italian.bash   # run all Italian tests
+bash bin/bash/test-nim-zh.bash        # run all Chinese tests
 ```
 
 ## 3. The one idea: words with arity
@@ -134,9 +136,9 @@ on whole numbers, so `print add 5 6` shows `11` and `print divide 10 4` shows
 
 ## 6. The complete word reference
 
-`EN` is the English name, `IT` the Italian name; `?`, `!` and
-`namespace` are the same in both languages. `A` is arity. Words marked ⭐ are
-additions made by this Nim port.
+`EN` is the canonical (English) name, `IT` the Italian surface, `ZH` the
+Chinese surface; `?`, `!` and `namespace` are the same in every language. `A`
+is arity. Words marked ⭐ are additions made by this Nim port.
 
 ### Output and input
 
@@ -223,9 +225,10 @@ compares lists element-wise, so `equal list list` is `true`.
 
 These words are registered only when the interpreter is built with
 `nimble sdl` (see [§21](#21-optional-sdl3-binding)). Handles are ordinary
-integers. Like the rest of the language, SDL words are registered through
-`tr()`, so in Italian mode they have Italian names (`sdl_init` → `sdl_avvia`,
-`sdl_create_window` → `sdl_crea_finestra`, etc.).
+integers. Like the rest of the language, SDL words are localized through the
+locale dictionaries, so they have Italian/Chinese names too (`sdl_init` →
+`sdl_avvia` / `初始化`, `sdl_create_window` → `sdl_crea_finestra` / `创建窗口`,
+etc.).
 
 | EN | A | Description |
 |----|---|-------------|
@@ -420,26 +423,27 @@ fault), e.g.:
 * `invalid escape sequence: \q`
 * `unterminated string literal`
 
-## 16. Italian mode (bilingual)
+## 16. Locales
 
-Passing `italian` as the first argument switches every keyword to Italian via
-the `translateItalian` table and `tr()`. Running a `.parole` file also switches
-to Italian automatically (the extension is detected), so the `italian` argument
-is optional for `.parole` files:
-
-```
-./pangea italian tests/parole/fattoriale.parole
-```
+English is the canonical identity of every word. A program selects its language
+in its own file — a `# lang: <code>` header, a `pangea-<code>` shebang, or the
+`.parole` extension — and pulls in the canonical<->surface mappings with a
+mapping-include:
 
 ```
+# lang: it
+! "it.dictionary"
+
 stampa " Ciao "                  # print
 metti "x" 10                     # set
 se uguale 1 1 "si" "no"          # if
 ```
 
-The table is the single source of truth; `?`, `!` and `namespace` are
-identical in both languages. Adding a language means adding a translation
-table.
+A `.parole` file selects Italian automatically (the extension is detected), so
+`./pangea tests/it/fattoriale.parole` needs no flag. Includes inherit the
+including file's locale unless they declare their own. `?`, `!` and `namespace`
+are identical in every language. Adding a language means adding a
+`.dictionary` file and including it.
 
 ## 17. The Nim port: adaptations from Lua
 
@@ -465,18 +469,19 @@ The port is deliberately faithful, but makes these improvements:
 ## 18. Words added by the port
 
 `subtract`, `divide`, `concat`, `less`, `less_equal`, `greater_equal` (and
-their Italian forms) fill out the arithmetic/comparison set. Each is one entry
+their surface spellings) fill out the arithmetic/comparison set. Each is one entry
 in `wordDefinitions` and one line in the translation table — a demonstration of
 how extensible the word model is.
 
 ## 19. Testing
 
-All 16 canonical tests under `tests/` (`.words` English, `.parole` Italian)
+All canonical tests under `tests/` (`en/` English, `it/` Italian, `zh/` Chinese)
 produce **byte-for-byte identical** output to the Lua reference. Run them with:
 
 ```sh
 bash bin/bash/test-nim-english.bash
 bash bin/bash/test-nim-italian.bash
+bash bin/bash/test-nim-zh.bash
 ```
 
 ## 20. License
@@ -494,28 +499,29 @@ The default `nimble build` stays stdlib-only — the entire binding lives behind
 
 SDL handles (window / renderer) are exposed as ordinary integers. Combined with
 the `list` type (for grid positions), this is enough to write real games in
-Pangea itself — see [`games/`](games/) for `grid.words`, `snake.words` and
-`tetris.words`, ported from
+Pangea itself — see [`programs/`](programs/) for `grid.words`, `snake.words`
+and `tetris.words`, ported from
 [arkenidar/nim_sdl](https://github.com/arkenidar/nim_sdl).
 
-SDL words are registered through `tr()`, so Italian mode switches them to their
-Italian names too. The games ship bilingual versions — `games/griglia.parole`,
-`games/serpente.parole` and `games/tetris.parole` — run with
-`./pangea_sdl games/serpente.parole` (the `.parole` extension selects Italian
-automatically).
+SDL words are localized through the locale dictionaries, so they have Italian
+and Chinese names too. The programs ship per-language versions —
+`programs/en/`, `programs/it/`, `programs/zh/` — run with
+`./pangea_sdl programs/it/serpente.parole` (the `.parole` extension selects
+Italian automatically) or `./pangea_sdl programs/zh/grid.words` (a `# lang: zh`
+header + `! "zh.dictionary"`).
 
 ```sh
 nimble sdl
-./pangea_sdl games/snake.words
+./pangea_sdl programs/en/snake.words
 ```
 
 Headless smoke test (no display needed; the dummy driver auto-quits):
 
 ```sh
-SDL_VIDEODRIVER=dummy timeout 3 ./pangea_sdl games/grid.words
+SDL_VIDEODRIVER=dummy timeout 3 ./pangea_sdl programs/en/grid.words
 ```
 
 A self-contained Windows `.exe` can also be cross-compiled from Linux (see
-[`games/README.md`](games/README.md) — `make sdl3-win` then `make sdl-win`) and
-used by drag-and-drop; `.parole` files switch to Italian automatically. Termux
-(Android) builds natively with `make termux`.
+[`programs/README.md`](programs/README.md) — `make sdl3-win` then `make
+sdl-win`) and used by drag-and-drop; `.parole` files switch to Italian
+automatically. Termux (Android) builds natively with `make termux`.

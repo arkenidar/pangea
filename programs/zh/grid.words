@@ -5,7 +5,7 @@
 # 按 Esc 或点击关闭（X）按钮退出。
 #
 # 编译:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
-# 运行:  ./pangea_sdl games/zh/grid.words
+# 运行:  ./pangea_sdl programs/zh/grid.words
 
 初始化
 窗口= 创建窗口 “Pangea 棋盘” 800 600

@@ -2,7 +2,7 @@
 
 # Stage 6 — Strings and escapes
 #
-# Run with: ./pangea lessons/stage6/strings.words
+# Run with: ./pangea lessons/en/stage6/strings.words
 
 # Quoted strings are the only literal form. Four escapes are supported:
 #   \"  -> a double quote       \\  -> a backslash

@@ -7,7 +7,7 @@
 #       空格硬降（结束时重新开始），R/回车在结束时重新开始，Esc 退出。
 #
 # 编译:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
-# 运行:  ./pangea_sdl games/zh/tetris.words
+# 运行:  ./pangea_sdl programs/zh/tetris.words
 
 # ---- 纯辅助词 --------------------------------------------------------------
 

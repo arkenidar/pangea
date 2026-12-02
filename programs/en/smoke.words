@@ -3,7 +3,7 @@
 # down and quits. No display, game loop or timeout needed.
 #
 # Run (headless):
-#   SDL_VIDEODRIVER=dummy ./pangea_sdl games/smoke.words
+#   SDL_VIDEODRIVER=dummy ./pangea_sdl programs/en/smoke.words
 # Expected output: true (sdl_init), 0 (window handle), 1 (renderer handle),
 # then it exits 0.
 

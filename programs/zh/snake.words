@@ -7,7 +7,7 @@
 #       撞到自己则游戏结束；空格/回车/R 重新开始，Esc 退出。
 #
 # 编译:  nim c -d:sdl src/pangea.nim -o:pangea_sdl
-# 运行:  ./pangea_sdl games/zh/snake.words
+# 运行:  ./pangea_sdl programs/zh/snake.words
 
 # ---- 纯辅助词（基于列表的几何）------------------------------------
 
