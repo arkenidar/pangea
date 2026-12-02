@@ -23,7 +23,7 @@
 # never hard-codes any grammar: adding a feature means adding a table entry.
 # =============================================================================
 
-import std/[os, tables, strutils, math, random]
+import std/[os, tables, strutils, math, random, unicode]
 
 # ---- optional SDL3 binding (compiled only with `-d:sdl`) --------------------
 # Built with `nim c -d:sdl src/pangea.nim`, SDL3 is linked and a set of
@@ -815,10 +815,26 @@ proc resolveWordsFileName(fileName: string): string =
 
 # ---- tokenizer / program execution ----------------------------------------
 
+const
+  # Unicode-aware syntax delimiters: the ASCII forms plus full-width / curly
+  # aliases (＃ comments, “ ” and 「 」 strings) so non-Latin scripts feel native.
+  rnDQuote    = Rune(34)      # double quote
+  rnBackslash = Rune(92)      # backslash
+  rnHash      = Rune(35)      # hash (comment)
+  rnFullHash  = Rune(0xFF03)  # fullwidth hash (comment alias)
+  rnNewline   = Rune(10)      # newline
+  rnN         = Rune(110)     # 'n'
+  rnT         = Rune(116)     # 't'
+  rnLdquo     = Rune(0x201C)  # left double quotation mark
+  rnRdquo     = Rune(0x201D)  # right double quotation mark
+  rnCornerL   = Rune(0x300C)  # left corner bracket
+  rnCornerR   = Rune(0x300D)  # right corner bracket
+
 proc programWords(program: string) =
   # Tokenize `program` into the global `words`/`stringLiterals`/`wordLines`
-  # sequences. One character scan handles: `#` line comments, quoted string
-  # literals with escapes, whitespace, and the syntax sugar described below.
+  # sequences. One rune scan handles: `#`/`＃` line comments, quoted string
+  # literals (including “…” and 「…」) with escapes, whitespace (incl. ideographic
+  # space), and the syntax sugar described below.
   #
   # The helpers are `template`s (not nested `proc`s) so they inline directly
   # into this scope and share `token`/`quoted`/`line` -- mirroring how the
@@ -830,6 +846,7 @@ proc programWords(program: string) =
   var escaping = false
   var inComment = false
   var line = 1              # 1-based source line, tracked for error messages
+  var stringClose = rnDQuote # delimiter that closes the current string literal
 
   template pushWord(w: string, isStr: bool) =
     # Append one token (and whether it is a string literal) to the globals.
@@ -860,40 +877,42 @@ proc programWords(program: string) =
       else:
         pushWord(w, false)
 
-  for i in 0 ..< program.len:
-    let c = program[i]
-    if c == '\n':
+  for r in program.runes:
+    if r == rnNewline:
       line += 1                        # count lines across the whole program
     if inComment:
-      if c == '\n':
-        inComment = false              # a `#` comment ends at end of line
+      if r == rnNewline:
+        inComment = false              # a comment ends at end of line
     elif inString:
       if escaping:
-        case c                         # resolve the escaped character
-        of '"': quoted.add '"'
-        of '\\': quoted.add '\\'
-        of 'n': quoted.add '\n'
-        of 't': quoted.add '\t'
-        else: raise newException(PangError, "invalid escape sequence: \\" & $c)
+        case r                         # resolve the escaped character
+        of rnDQuote: quoted.add "\""
+        of rnBackslash: quoted.add "\\"
+        of rnN: quoted.add "\n"
+        of rnT: quoted.add "\t"
+        else: raise newException(PangError, "invalid escape sequence: \\" & r.toUTF8)
         escaping = false
-      elif c == '\\':
+      elif r == rnBackslash:
         escaping = true
-      elif c == '"':
+      elif r == stringClose:
         pushWord(quoted, true)         # end of string -> emit as a literal
         quoted = ""
         inString = false
       else:
-        quoted.add c                   # ordinary char inside the string
-    elif c == '#':
-      flushToken()                     # `#` begins a line comment
+        quoted.add r.toUTF8            # ordinary char inside the string
+    elif r == rnHash or r == rnFullHash:
+      flushToken()                     # `#` / `＃` begins a line comment
       inComment = true
-    elif c in Whitespace:
+    elif r.isWhiteSpace():
       flushToken()                     # whitespace ends the current word
-    elif c == '"':
+    elif r == rnDQuote or r == rnLdquo or r == rnCornerL:
       flushToken()                     # begin a string literal
       inString = true
+      if r == rnDQuote: stringClose = rnDQuote
+      elif r == rnLdquo: stringClose = rnRdquo
+      else: stringClose = rnCornerR
     else:
-      token.add c                      # accumulate ordinary word chars
+      token.add r.toUTF8               # accumulate ordinary word chars
 
   if escaping:
     raise newException(PangError, "unterminated escape sequence in string literal")
