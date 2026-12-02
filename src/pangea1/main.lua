@@ -45,7 +45,8 @@ local translate_italian = {
     ["command_prompt"] = "richiesta_comandi",
     ["read_text"] = "leggi_testo",
     ["to_number"] = "numero_da_testo",
-    ["repeat"] = "ripeti"
+    ["repeat"] = "ripeti",
+    ["conditional"] = "condizionale"
 }
 function tr(string) -- translate / traduci
     if language == "italian" then -- italiano supportato
@@ -164,15 +165,15 @@ function if_function(arguments)
     end
 end
 
--- else -> true (default clause for cond)
+-- else -> true (default clause for conditional)
 function else_function()
     return true
 end
 word_definitions[tr("else")] = {0, else_function}
 
--- cond { condition1 result1 condition2 result2 ... }
+-- conditional { condition1 result1 condition2 result2 ... }
 -- Returns the result whose condition is first truthy; nil if none.
-function cond_function(arguments)
+function conditional_function(arguments)
     local i = arguments[1] + 1
     while words[i] ~= tr("end") and words[i] ~= nil do
         local test_len = phrase_length(i)
@@ -187,7 +188,7 @@ function cond_function(arguments)
     end
     return nil
 end
-word_definitions["cond"] = {1, cond_function}
+word_definitions[tr("conditional")] = {1, conditional_function}
 
 -- while <condition> <body>
 function while_function(arguments)

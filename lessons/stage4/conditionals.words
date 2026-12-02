@@ -19,12 +19,12 @@ print less 5 3             # -> false
 print less_equal 5 5       # -> true
 print greater_equal 5 3    # -> true
 
-# --- cond (multi-way, no nesting) -------------------------------------------
-# `cond { c1 r1  c2 r2  ...  else d }` walks (test, result) pairs and returns
-# the first result whose test is truthy. `else` is just `true`, so its phrase
-# is the default clause.
+# --- conditional (multi-way, no nesting) ------------------------------------
+# `conditional { c1 r1  c2 r2  ...  else d }` walks (test, result) pairs and
+# returns the first result whose test is truthy. `else` is just `true`, so its
+# phrase is the default clause.
 define_word "grade" 1 {
-    cond {
+    conditional {
         not greater @1 59 "F"
         not greater @1 69 "D"
         not greater @1 79 "C"

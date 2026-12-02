@@ -17,7 +17,7 @@ print "a string literal"
 
 # --- Truthiness (Lua rules) ------------------------------------------------
 # Only `nil` and `false` are falsy; EVERYTHING else is truthy — including 0,
-# the empty string, and empty tables. `if`, `while`, `not` and `cond` all use
+# the empty string, and empty tables. `if`, `while`, `not` and `conditional` all use
 # this rule. `not` (arity 1) negates using truthiness:
 print not true        # -> false
 print not false       # -> true

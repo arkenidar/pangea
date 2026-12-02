@@ -126,7 +126,7 @@ Pangea has six value kinds, mapped to a single tagged union in Nim:
 
 **Truthiness** follows Lua: only `nil` and `false` are falsy; everything else
 (including `0`, `""`, and empty tables) is truthy. `if`, `while`, `not` and
-`cond` all use this rule.
+`conditional` all use this rule.
 
 Numbers are a single float type (like Lua); the printer drops a trailing `.0`
 on whole numbers, so `print add 5 6` shows `11` and `print divide 10 4` shows
@@ -134,7 +134,7 @@ on whole numbers, so `print add 5 6` shows `11` and `print divide 10 4` shows
 
 ## 6. The complete word reference
 
-`EN` is the English name, `IT` the Italian name; `cond`, `?`, `!` and
+`EN` is the English name, `IT` the Italian name; `?`, `!` and
 `namespace` are the same in both languages. `A` is arity. Words marked ⭐ are
 additions made by this Nim port.
 
@@ -181,8 +181,8 @@ additions made by this Nim port.
 | EN | IT | A | Description |
 |----|----|---|-------------|
 | `if` | `se` | 3 | `if <cond> <then> <else>` (lazy branches) |
-| `cond` | — | 1 | Flat multi-way conditional: `cond { c1 r1 ... else d }` |
-| `else` | `altrimenti` | 0 | `true`; the default clause inside `cond` |
+| `conditional` | `condizionale` | 1 | Flat multi-way conditional: `conditional { c1 r1 ... else d }` |
+| `else` | `altrimenti` | 0 | `true`; the default clause inside `conditional` |
 | `while` | `mentre` | 2 | Loop while the condition is truthy |
 | `repeat` | `ripeti` | 2 | Run a body `n` times |
 | `return` | `ritorna` | 1 | Return a value from a word (or stop the program) |
@@ -337,11 +337,11 @@ if equal 0 modulus $n 2 "even" "odd"
 ```
 
 `while` re-tests its condition each iteration; `repeat n` runs its body `n`
-times. `cond` is a flat if/else-if chain that avoids deep nesting:
+times. `conditional` is a flat if/else-if chain that avoids deep nesting:
 
 ```
 define_word "grade" 1 {
-    cond {
+    conditional {
         not greater @1 59 "F"
         not greater @1 69 "D"
         not greater @1 79 "C"
@@ -437,7 +437,7 @@ metti "x" 10                     # set
 se uguale 1 1 "si" "no"          # if
 ```
 
-The table is the single source of truth; `cond`, `?`, `!` and `namespace` are
+The table is the single source of truth; `?`, `!` and `namespace` are
 identical in both languages. Adding a language means adding a translation
 table.
 

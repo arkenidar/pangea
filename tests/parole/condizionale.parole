@@ -1,9 +1,9 @@
 #!/usr/bin/env pangea-italian
 
-# cond: condizionale a piu vie senza annidamento
+# condizionale: condizionale a piu vie senza annidamento
 
 definisci_parola "voto" 1 {
-    cond {
+    condizionale {
         non maggiore @1 59 "F"
         non maggiore @1 69 "D"
         non maggiore @1 79 "C"

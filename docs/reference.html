@@ -322,11 +322,11 @@ not greater 5 10      → true</code></pre>
       </div>
 
       <div class="word-entry">
-        <h3>cond</h3>
+        <h3>conditional / condizionale</h3>
         <span class="category">Control Flow</span>
         <span class="arity-badge">Arity: 1</span>
 
-        <div class="signature">cond { &lt;condition&gt; &lt;result&gt; ... }</div>
+        <div class="signature">conditional { &lt;condition&gt; &lt;result&gt; ... }</div>
 
         <p>
           <strong>Description:</strong> Multi-way conditional. Takes a block of
@@ -336,7 +336,7 @@ not greater 5 10      → true</code></pre>
         </p>
 
         <h4>Example:</h4>
-        <pre><code>cond {
+        <pre><code>conditional {
     not greater @1 59 "F"
     not greater @1 79 "C"
     else "A"
@@ -352,7 +352,7 @@ not greater 5 10      → true</code></pre>
 
         <p>
           <strong>Description:</strong> Returns true. Used as the default clause
-          in <code>cond</code>.
+          in <code>conditional</code>.
         </p>
       </div>
 

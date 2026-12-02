@@ -26,7 +26,7 @@ make test                        # all English + Italian tests
 stage1/   First contact        (hello, literals, truthiness)
 stage2/   Polish notation      (arithmetic words, nesting)
 stage3/   Variables & scoping  (set/get, $name, name=, increment, namespace)
-stage4/   Control flow         (if/cond, while/repeat, break/continue)
+stage4/   Control flow         (if/conditional, while/repeat, break/continue)
 stage5/   Defining words       (define_word, @n, return, recursion)
 stage6/   Strings & input      (escapes, concat, to_number, read_text)
 stage7/   Bilingual            (Italian keywords, .parole)
@@ -42,7 +42,7 @@ interpreter's internals.
 1. [First contact](#1-first-contact-stage1) — `print`, comments, literals, truthiness
 2. [Polish notation & arithmetic](#2-polish-notation--arithmetic-stage2) — prefix words, nesting
 3. [Variables & scoping](#3-variables--scoping-stage3) — `set`/`get`, sugar, frames
-4. [Control flow](#4-control-flow-stage4) — `if`/`cond`, loops, `break`/`continue`/`return`
+4. [Control flow](#4-control-flow-stage4) — `if`/`conditional`, loops, `break`/`continue`/`return`
 5. [Defining words](#5-defining-words-stage5) — `define_word`, `@n`, recursion
 6. [Strings & input](#6-strings--input-stage6) — escapes, `concat`, `to_number`, `read_text`
 7. [Bilingual mode](#7-bilingual-mode-stage7) — Italian keywords
@@ -123,10 +123,10 @@ while not greater $i 5 { ... } # while <cond> <body>
 repeat 3 { ... }               # run body n times
 ```
 
-`cond` is a flat multi-way conditional:
+`conditional` is a flat multi-way conditional:
 
 ```pangea
-cond { test1 result1  test2 result2  else default }
+conditional { test1 result1  test2 result2  else default }
 ```
 
 `break <v>` exits a loop; `continue` skips an iteration; `return <v>` exits a

@@ -44,7 +44,7 @@ lessons/
   stage1/   First contact        (hello, literals, truthiness)
   stage2/   Polish notation      (arithmetic words, nesting)
   stage3/   Variables & scoping  (set/get, $name, name=, increment, namespace)
-  stage4/   Control flow         (if/cond, while/repeat, break/continue)
+  stage4/   Control flow         (if/conditional, while/repeat, break/continue)
   stage5/   Defining words       (define_word, @n, return, recursion)
   stage6/   Strings & input      (escapes, concat, to_number, read_text)
   stage7/   Bilingual            (Italian keywords, .parole)
@@ -83,7 +83,7 @@ reference.
 - [x] `variables.words` — `set`/`get`/`increment`, `$name`/`name=` sugar, per-call frames
 
 #### Stage 4 — Control flow (`lessons/stage4/`)
-- [x] `conditionals.words` — `if`, comparisons, `cond` (multi-way)
+- [x] `conditionals.words` — `if`, comparisons, `conditional` (multi-way)
 - [x] `loops.words` — `while`, `repeat`, `break`/`continue`/`return`
 
 #### Stage 5 — Defining words (`lessons/stage5/`)
@@ -102,7 +102,7 @@ reference.
 - [x] `help.words` — `?` vocabulary listing
 
 #### Stage 9 — Full programs (`lessons/stage9/`)
-- [x] `fizzbuzz.words` — helper word + loop + nested conditionals
+- [x] `fizzbuzz.words` — helper word + loop + `conditional`
 - [x] `prime.words` — trial division with early `return`
 
 All stages (1–9) are complete. 🎉

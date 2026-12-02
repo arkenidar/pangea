@@ -215,7 +215,7 @@ Install [Termux:X11](https://github.com/termux/termux-x11) for a real window
 - SDL handles (window / renderer) are ordinary integers; grid positions are
   2-element lists `[col, row]` built with the `list` type.
 - Pangea's `if` has arity 3, so a one-armed condition is written
-  `if cond { then } pass`.
+  `if condition { then } pass`.
 - `tetris.words` uses a simplified wall-kick (a few horizontal/vertical offsets)
   rather than the full SRS kick tables, and shows score / lines / level in the
   window title (no font/text rendering), matching the nim_sdl approach.

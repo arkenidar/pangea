@@ -6,7 +6,7 @@
 #
 # Prints 1..15, replacing multiples of 3 with "Fizz", of 5 with "Buzz", and of
 # both with "FizzBuzz". It combines everything from stages 1–5: a helper word,
-# variables, a while loop, and (nested) conditionals.
+# variables, a while loop, and the multi-way `conditional` construct.
 
 # `multiple` checks whether its first argument is a multiple of its second.
 define_word "multiple" 2
@@ -14,19 +14,13 @@ define_word "multiple" 2
 
 i= 1
 while not greater $i 15 {
-    # Check 15 first (3 AND 5), then 3, then 5, else the number itself.
-    if multiple $i 15 {
-        print "FizzBuzz"
-    } {
-        if multiple $i 3 {
-            print "Fizz"
-        } {
-            if multiple $i 5 {
-                print "Buzz"
-            } {
-                print $i
-            }
-        }
+    # `conditional` walks (test, result) pairs and returns the first result
+    # whose test is truthy; `else` is the default clause (the number itself).
+    print conditional {
+        multiple $i 15 "FizzBuzz"
+        multiple $i 3  "Fizz"
+        multiple $i 5  "Buzz"
+        else           $i
     }
     i= add $i 1
 }

@@ -129,7 +129,7 @@ type
   # argument *phrases* it consumes) and a function that evaluates them.
   # `fn` receives the *word indices* of its arguments (not their values), so
   # each built-in decides which arguments to actually evaluate -- this is
-  # precisely what makes `if`, `while`, `dont`, `cond` etc. lazy.
+  # precisely what makes `if`, `while`, `dont`, `conditional` etc. lazy.
   Word = object
     arity: int
     fn: proc(args: seq[int]): Value {.closure.}
@@ -171,8 +171,8 @@ var
   fileDirStack: seq[string] = @[] # stack of dirs for relative file includes
 
 # The bilingual layer: English is canonical, and `tr()` maps every word to its
-# Italian twin at runtime when `language == "italian"`. Words such as `cond`,
-# `?`, `!` and `namespace` are intentionally absent (used identically in both
+# Italian twin at runtime when `language == "italian"`. Words such as `?`, `!`
+# and `namespace` are intentionally absent (used identically in both
 # languages). The new Nim-port words are listed at the bottom.
 var translateItalian = {
   "pang version: ": "pang versione: ",
@@ -206,6 +206,7 @@ var translateItalian = {
   "break": "interrompi",
   "continue": "continua",
   "else": "altrimenti",
+  "conditional": "condizionale",
   "word:": "parola:",
   " definition not found": " definizione non trovata",
   "command_prompt": "richiesta_comandi",
@@ -286,7 +287,7 @@ proc listV(s: seq[Value]): Value = Value(kind: vkList, l: s)
 
 proc truthy(v: Value): bool =
   ## Lua truthiness: only `nil` and `false` are falsy; everything else (0,
-  ## "", empty tables) is truthy. Drives `if`, `while`, `not` and `cond`.
+  ## "", empty tables) is truthy. Drives `if`, `while`, `not` and `conditional`.
   case v.kind
   of vkNil: false
   of vkBool: v.b
@@ -502,14 +503,14 @@ proc ifFunction(args: seq[int]): Value =
   else:
     evaluateWord(args[2])
 
-# `else` is just `true`; inside `cond` it acts as a "default" test that is
-# always taken, so its following phrase is the default result.
+# `else` is just `true`; inside `conditional` it acts as a "default" test that
+# is always taken, so its following phrase is the default result.
 proc elseFunction(args: seq[int]): Value = boolV(true)
 
-proc condFunction(args: seq[int]): Value =
-  # `cond { c1 r1 c2 r2 ... else d }` -- a flat if/else-if chain. Its single
-  # argument is the block; inside it, (test, result) pairs are walked by
-  # phrase length until a test is truthy.
+proc conditionalFunction(args: seq[int]): Value =
+  # `conditional { c1 r1 c2 r2 ... else d }` -- a flat if/else-if chain. Its
+  # single argument is the block; inside it, (test, result) pairs are walked
+  # by phrase length until a test is truthy.
   var i = args[0] + 1                 # skip past the opening `do`
   while i < words.len and words[i] != tr("end"):
     let testLen = phraseLength(i)     # how long is the test phrase?
@@ -765,7 +766,7 @@ proc listWordDefinitionsFunction(args: seq[int]): Value =
 # comment out a phrase without deleting it).
 proc dontFunction(args: seq[int]): Value = nilV()
 
-# `pass` -- an explicit no-op, used as an `if`/`cond` branch filler.
+# `pass` -- an explicit no-op, used as an `if`/`conditional` branch filler.
 proc passFunction(args: seq[int]): Value = nilV()
 
 # ---- path helpers (mirroring the original Lua ones) ------------------------
@@ -1117,11 +1118,11 @@ when defined(sdl):
 proc registerBuiltins() =
   # Install every built-in word into `wordDefinitions`. Names go through `tr`,
   # so in Italian mode the same words are registered under their Italian
-  # names; `cond`, `?`, `!` and `namespace` are registered literally (shared
-  # across both languages).
+  # names; `?`, `!` and `namespace` are registered literally (shared across
+  # both languages).
   wordDefinitions[tr("nil")] = Word(arity: 0, fn: nilFunction)
   wordDefinitions[tr("else")] = Word(arity: 0, fn: elseFunction)
-  wordDefinitions["cond"] = Word(arity: 1, fn: condFunction)
+  wordDefinitions[tr("conditional")] = Word(arity: 1, fn: conditionalFunction)
   wordDefinitions[tr("return")] = Word(arity: 1, fn: returnFunction)
   wordDefinitions[tr("break")] = Word(arity: 1, fn: breakFunction)
   wordDefinitions[tr("continue")] = Word(arity: 0, fn: continueFunction)

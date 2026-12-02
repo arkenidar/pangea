@@ -1,9 +1,9 @@
 #!/usr/bin/env pangea
 
-# cond: multi-way conditional (if-elseif-else without nesting)
+# conditional: multi-way conditional (if-elseif-else without nesting)
 
 define_word "grade" 1 {
-    cond {
+    conditional {
         not greater @1 59 "F"
         not greater @1 69 "D"
         not greater @1 79 "C"
