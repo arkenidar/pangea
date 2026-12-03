@@ -5,3 +5,5 @@
 # Windows cross-compiled binaries (see bin/bash/build-windows.bash)
 /pangea_sdl.exe
 /pangea_sdl_console.exe
+# Windows console binary (stdlib; see docs/release-notes-utf8-console.md)
+/pangea.exe

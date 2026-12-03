@@ -103,6 +103,87 @@ when defined(sdl):
     # Other Unix-like platforms (macOS, Android/Termux, ...): dynamic link.
     {.passL: "-lSDL3".}
 
+# ---- Windows console: emit UTF-8 correctly --------------------------------
+# The Windows console (and Wine's console) re-encodes a program's *byte* output
+# through a legacy single-byte ANSI/OEM codepage, mangling the multi-byte UTF-8
+# that Pangea programs print -- notably the Chinese locale -- into "������".
+# Two measures fix this:
+#   * when stdout is an attached console, output goes through WriteConsoleW,
+#     the console's native UTF-16 API, so text reaches the console as Unicode
+#     instead of codepage-interpreted bytes (this is what also makes it render
+#     correctly under Wine, which ignores the codepage for byte output);
+#   * SetConsoleOutputCP/SetConsoleCP(CP_UTF8) switch the codepage to UTF-8 for
+#     any remaining byte output and for console *input* (the REPL) on real
+#     Windows.
+# When stdout is redirected (a pipe or file) there is no console; WriteConsoleW
+# is skipped and the raw UTF-8 bytes flow through unchanged (already correct).
+when defined(windows):
+  const
+    CP_UTF8 = 65001
+    STD_OUTPUT_HANDLE = -11'i32
+
+  type
+    WinHandle = int
+    WinDWord  = uint32
+
+  proc getStdHandle(nStdHandle: int32): WinHandle {.
+    importc: "GetStdHandle", stdcall, dynlib: "kernel32".}
+  proc getConsoleMode(hConsoleHandle: WinHandle, lpMode: ptr WinDWord): int32 {.
+    importc: "GetConsoleMode", stdcall, dynlib: "kernel32".}
+  proc writeConsoleW(hConsoleOutput: WinHandle, lpBuffer: ptr uint16,
+                     nNumberOfCharsToWrite: WinDWord,
+                     lpNumberOfCharsWritten: ptr WinDWord,
+                     lpReserved: pointer): int32 {.
+    importc: "WriteConsoleW", stdcall, dynlib: "kernel32".}
+  proc setConsoleOutputCP(codepage: uint32): int32 {.
+    importc: "SetConsoleOutputCP", stdcall, dynlib: "kernel32".}
+  proc setConsoleCP(codepage: uint32): int32 {.
+    importc: "SetConsoleCP", stdcall, dynlib: "kernel32".}
+
+  var
+    stdoutIsConsole = false
+    stdoutConsoleChecked = false
+
+  proc isStdoutConsole(): bool =
+    ## Detect (once) whether stdout is an attached console, so byte output can
+    ## be left untouched when stdout is redirected to a pipe or file.
+    if not stdoutConsoleChecked:
+      var mode: WinDWord
+      stdoutIsConsole = getConsoleMode(getStdHandle(STD_OUTPUT_HANDLE),
+                                       addr mode) != 0
+      stdoutConsoleChecked = true
+    result = stdoutIsConsole
+
+  proc toUtf16(s: string): seq[uint16] =
+    ## Encode a UTF-8 string as UTF-16 code units (with surrogate pairs) for
+    ## WriteConsoleW.
+    for r in s.runes:
+      let c = int(r)
+      if c <= 0xFFFF:
+        result.add uint16(c)
+      else:
+        let v = c - 0x10000
+        result.add uint16(0xD800 + (v shr 10))
+        result.add uint16(0xDC00 + (v and 0x3FF))
+
+proc writeOut(s: string) =
+  ## Write a string to stdout. On Windows, when stdout is an attached console,
+  ## route it through WriteConsoleW (UTF-16) so non-Latin text isn't mangled by
+  ## the console's legacy codepage; otherwise write raw UTF-8 bytes.
+  when defined(windows):
+    if isStdoutConsole() and s.len > 0:
+      let utf16 = toUtf16(s)
+      var written: WinDWord = 0
+      discard writeConsoleW(getStdHandle(STD_OUTPUT_HANDLE),
+                            addr utf16[0], WinDWord(utf16.len),
+                            addr written, nil)
+      return
+  stdout.write(s)
+
+proc writeOutLine(s: string) =
+  ## Like `writeOut`, but append a newline (echo).
+  writeOut(s & "\n")
+
 const pangVersion = "028"
 
 type
@@ -359,7 +440,7 @@ proc selectLocale(code: string) =
   elif locales.hasKey(code):
     activeLocale = locales[code]
   else:
-    echo "warning: unknown locale \"" & code & "\" (falling back to English)"
+    writeOutLine("warning: unknown locale \"" & code & "\" (falling back to English)")
     activeLocale = newLocale()
 
 proc surface(canonical: string): string =
@@ -542,14 +623,14 @@ proc evaluateWord(wordIndex: int): Value =
       # cryptic "definition not found".
       let canon = resolve(word)
       if canon.len > 0 and canonicalDomain.getOrDefault(canon, dcMeta) == dcSdl:
-        echo "SDL word \"" & word & "\" needs the SDL build of pangea."
-        echo "  build: nimble sdl    (or: nim c -d:sdl src/pangea.nim -o:pangea_sdl)"
-        echo "  run:   ./pangea_sdl <your-file>"
+        writeOutLine("SDL word \"" & word & "\" needs the SDL build of pangea.")
+        writeOutLine("  build: nimble sdl    (or: nim c -d:sdl src/pangea.nim -o:pangea_sdl)")
+        writeOutLine("  run:   ./pangea_sdl <your-file>")
         quit(1)
     # Naive-but-friendly: report and continue with nil (faithful to the
     # original), but now with the source line number.
-    echo surface("word:") & " " & word & " " & surface("definition not found") &
-      " (line " & $wordLines[wordIndex] & ")"
+    writeOutLine(surface("word:") & " " & word & " " & surface("definition not found") &
+      " (line " & $wordLines[wordIndex] & ")")
     return nilV()
   let wd = wordDefinitions[word]
   # Collect the indices of each argument phrase. For `add 1 2` this yields
@@ -580,7 +661,7 @@ proc printFunction(args: seq[int]): Value =
   # `print <value>` -- render and echo, returning the value itself (so `print`
   # can be used mid-expression).
   let v = evaluateWord(args[0])
-  echo render(v)
+  writeOutLine(render(v))
   return v
 
 proc readTextFunction(args: seq[int]): Value =
@@ -810,7 +891,7 @@ proc getFunction(args: seq[int]): Value =
   let vars = callStack[^1].vars
   if vars.hasKey(varName):
     return vars[varName]
-  echo "nil returning from get_function()"
+  writeOutLine("nil returning from get_function()")
   return nilV()
 
 proc setFunction(args: seq[int]): Value =
@@ -901,10 +982,10 @@ proc listWordDefinitionsFunction(args: seq[int]): Value =
     if canonical.len > 0:
       if not seen.hasKey(canonical):
         seen[canonical] = true
-        stdout.write surface(canonical) & "<" & $wd.arity & " "
+        writeOut(surface(canonical) & "<" & $wd.arity & " ")
     else:
-      stdout.write word & "<" & $wd.arity & " "
-  stdout.write "\n"
+      writeOut(word & "<" & $wd.arity & " ")
+  writeOut("\n")
   return nilV()
 
 # `dont <phrase>` -- takes one argument but evaluates nothing (a way to
@@ -1125,8 +1206,8 @@ proc executeWordsFile(fileName: string, topLevel = false, requestedCode = "") =
 
   if topLevel:
     registerBuiltins()
-    echo surface("pang version:") & " " & pangVersion
-    echo "? for help"
+    writeOutLine(surface("pang version:") & " " & pangVersion)
+    writeOutLine("? for help")
 
   # Push the file's directory so nested includes resolve relative to it, then
   # always pop it and restore the caller's locale (even on error) via `finally`.
@@ -1365,6 +1446,9 @@ proc registerBuiltins() =
 proc main() =
   # Entry point. Parse flags, then run a file (loading its prologue dictionaries
   # and selecting its locale first), read stdin (`-`), or start the REPL.
+  when defined(windows):
+    discard setConsoleOutputCP(CP_UTF8)   # so UTF-8 output (e.g. Chinese) renders
+    discard setConsoleCP(CP_UTF8)         # and UTF-8 input is read correctly
   var params = commandLineParams()
   var requestedCode = ""
   # Parse leading flags in any order: `--no-translate=X,Y` masks components so
@@ -1393,10 +1477,10 @@ proc main() =
     if requestedCode.len > 0:
       selectLocale(requestedCode)
     registerBuiltins()
-    echo surface("pang version:") & " " & pangVersion
-    echo "? for help"
+    writeOutLine(surface("pang version:") & " " & pangVersion)
+    writeOutLine("? for help")
     readExecuteLoop()
-  echo "bye"
+  writeOutLine("bye")
 
 when isMainModule:
   main()
